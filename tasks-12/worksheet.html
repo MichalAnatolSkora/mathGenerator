@@ -165,7 +165,7 @@
     store: 'tasks12.sheet',
     text: T12_TEXT,
     groups: [
-      { id: 'topic', values: ['mix', 'nat', 'frac', 'ops', 'dec', 'all'], def: 'mix', label: (v, C) => C.topics[v] },
+      { id: 'topic', values: ['all', 'mix', 'nat', 'frac', 'ops', 'dec'], def: 'all', label: (v, C) => C.topics[v] },
       { id: 'grp', values: ['A', 'B'], def: 'A', label: (v, C) => C.grpLabel(v) },
     ],
     checks: [{ id: 'work', def: true, label: 'optWork' }],

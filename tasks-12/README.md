@@ -26,8 +26,8 @@ instead of the new price, the part left instead of the part read), and the tests
 
 ## Worksheet
 
-- **Topic**: mixed (default, 8 tasks, two of each section, at most one big one, always one A4 page), one section,
-  or the whole test (30 tasks, about 5 pages).
+- **Topic**: the whole test (default, all 30 tasks, about 5 pages), mixed (8 tasks, two of each section, at most one
+  big one, always one A4 page) or one section.
 - **Group** A or B: the same kinds of tasks with different numbers, for two rows of desks.
 - **Squared paper for working** (default on): tasks that need working get squared paper (5 mm squares); the free space
   of each page is shared among them, so a page is full but never longer than A4.
@@ -37,4 +37,4 @@ Pages are made by measuring every task in a hidden A4-wide sheet (with the QR co
 language. Money: zł, £, грн, € and đồng (Vietnamese amounts × 10 000, so 3,60 zł becomes 36.000 đồng). Decimal comma in
 every language except English; × and ÷ in English, × in vi/fr/it/es, · and : in Polish and Ukrainian.
 Same code + same settings ⇒ the same sheet.
-URL: `?seed=&topic=mix|nat|frac|ops|dec|all&grp=A|B&work=1|0&key=1|0`.
+URL: `?seed=&topic=all|mix|nat|frac|ops|dec&grp=A|B&work=1|0&key=1|0`.
