@@ -157,6 +157,25 @@
   .wh.used span{background:var(--accent-soft);color:var(--accent-d);}
   .tries{margin:10px 0 0;font-weight:700;font-size:14.5px;}
 
+  /* ---- your own words ("What shift?") ---- */
+  details.custom{margin:0;font-size:15px;color:var(--ink);padding:0;}
+  details.custom summary{cursor:pointer;font-weight:700;padding:12px 18px;min-height:46px;display:flex;align-items:center;gap:8px;list-style:none;}
+  details.custom summary::-webkit-details-marker{display:none;}
+  details.custom summary::after{content:'▸';margin-left:auto;color:var(--muted);transition:transform .15s;}
+  details.custom[open] summary::after{transform:rotate(90deg);}
+  details.custom .cbody{padding:0 18px 16px;}
+  .ccount{font-weight:600;color:var(--muted);}
+  .chelp{margin:0 0 8px;font-size:14px;color:var(--muted);}
+  .custom textarea{width:100%;font:600 16px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:8px 10px;border:1.5px solid #cfd6e6;border-radius:10px;resize:vertical;text-transform:uppercase;}
+  .custom textarea::placeholder{text-transform:none;font-weight:400;}
+  .custom textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
+  .cnote{margin:6px 0 0;font-size:13.5px;color:#5a4a00;}
+  .cnote:empty{display:none;}
+  .crow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .crow .primary{margin-top:10px;}
+  .crow .ghost{margin-top:10px;}
+  .badge.own{background:#fff1cc;color:#7a5a00;text-transform:none;letter-spacing:0;}
+
   /* ---- phone ---- */
   @media (max-width:600px){
     :root{--tile:26px;}
@@ -203,11 +222,25 @@
     <button type="button" data-mode="shift" aria-pressed="false" data-i18n="modeShift">🔓 What shift?</button>
   </div>
 
+  <details class="card custom" id="customCard" hidden>
+    <summary><span data-i18n="customTitle">✏️ Your own words</span> <span class="ccount" id="customCount"></span></summary>
+    <div class="cbody">
+      <p class="chelp" data-i18n="customHelp"></p>
+      <textarea id="customText" rows="4" spellcheck="false" autocomplete="off" data-i18n-attr="placeholder:customPlaceholder,aria-label:customTitle"></textarea>
+      <p class="cnote" id="customNote" aria-live="polite"></p>
+      <div class="crow">
+        <button type="button" class="primary" id="customPlay" data-i18n="customPlay">▶️ Play with my words</button>
+        <button type="button" class="ghost" id="customClear" data-i18n="customClear">Clear</button>
+      </div>
+    </div>
+  </details>
+
   <section class="card" id="caseCard">
     <div class="case-head">
       <h2 id="caseTitle">Case #1</h2>
       <span class="badge" id="levelBadge">Easy</span>
       <span class="badge" id="knownBadge" hidden></span>
+      <span class="badge own" id="ownBadge" hidden></span>
     </div>
     <p class="lead" id="lead"></p>
     <div class="msglang"><span data-i18n="msgLang">Message language:</span><nav class="flags" id="msgFlags" data-i18n-attr="aria-label:msgLang" aria-label="Message language"></nav></div>
@@ -288,13 +321,14 @@
   const $ = s => document.querySelector(s);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const STORE = 'cipherDetective.v1', MSG_STORE = 'cipherDetective.msgLang';
+  const CUSTOM_STORE = 'cipherDetective.custom';   // own words, one message per line; shared with worksheet.html
   const MAX_TRIES = 3;   // "What shift?" mode: the third wrong check closes the case
 
   // UI strings per language = game texts + a few shared ones (brand, level names)
   const UI = {};
   for (const l of Object.keys(ENGINE.TEXT)) {
     const T = ENGINE.TEXT[l];
-    UI[l] = { ...T.game, brand: T.sheet.sheetTitle, easy: T.levels.easy, hard: T.levels.hard };
+    UI[l] = { ...T.game, ...T.custom, brand: T.sheet.sheetTitle, easy: T.levels.easy, hard: T.levels.hard };
   }
   const t = (k, ...a) => I18N.t(UI, k, ...a);
   const lang = () => I18N.get();
@@ -315,6 +349,7 @@
     trial: 1, wrong: 0, tryFb: '',          // "What shift?": shift on the wheel, wrong checks, feedback for the last one
     msgLang: null, msgLangExplicit: false,   // language of the secret message + alphabet; null = same as the page language
     last: { cipher: null, msg: null, shift: null },
+    custom: '', customIdx: 0, customPos: 0,   // "What shift?" with own words: the typed text, next message, current one (1-based)
     stats: { stars: 0, solved: 0, played: 0, streak: 0, best: 0 },
   };
 
@@ -336,6 +371,7 @@
     if (I18N.isValid(q)) { state.msgLang = q; state.msgLangExplicit = true; saveMsgLang(); }
     else if (I18N.isValid(stored)) { state.msgLang = stored; state.msgLangExplicit = true; }
     else state.msgLang = I18N.get();
+    try { state.custom = localStorage.getItem(CUSTOM_STORE) || ''; } catch (e) { /* ignore */ }
   }
   function saveMsgLang() { try { localStorage.setItem(MSG_STORE, state.msgLang); } catch (e) { /* ignore */ } }
   function setMsgLang(code) {
@@ -371,6 +407,30 @@
     I18N.renderPicker($('#msgFlags'), state.msgLang, setMsgLang, t('msgLang').replace(/\s*:\s*$/, ''));
     const link = document.querySelector('a[href^="worksheet.html"]');
     if (link) { const u = link.getAttribute('href').split('?')[0]; const q = new URLSearchParams(link.getAttribute('href').split('?')[1] || ''); if (state.msgLangExplicit) q.set('msg', state.msgLang); else q.delete('msg'); if (state.mode === 'shift') q.set('mode', 'shift'); else q.delete('mode'); const qs = q.toString(); link.setAttribute('href', u + (qs ? '?' + qs : '')); }
+  }
+
+  /** Own words: the card is only in "What shift?"; the note says what was skipped or stays unchanged. */
+  const customList = () => ENGINE.parseCustom(state.custom, state.msgLang);
+  function renderCustom() {
+    const card = $('#customCard'), shift = state.mode === 'shift';
+    card.hidden = !shift;
+    const own = $('#ownBadge');
+    own.hidden = !(shift && state.puzzle && state.puzzle.custom);
+    if (!shift) return;
+    const c = customList(), ta = $('#customText');
+    if (ta.value !== state.custom && document.activeElement !== ta) ta.value = state.custom;
+    $('#customCount').textContent = c.messages.length ? `(${c.messages.length})` : '';
+    const notes = [];
+    if (c.outside.length) notes.push(t('customOutside', c.outside.join(' ')));
+    if (c.tooLong.length) notes.push(t('customTooLong', c.tooLong.join(' · ')));
+    if (c.noLetters.length) notes.push(t('customNoLetters', c.noLetters.join(' · ')));
+    $('#customNote').textContent = notes.join(' ');
+    if (!own.hidden) own.textContent = t('customActive', state.customPos, c.messages.length);
+  }
+  function setCustom(text) {
+    state.custom = text;
+    try { if (text.trim()) localStorage.setItem(CUSTOM_STORE, text); else localStorage.removeItem(CUSTOM_STORE); } catch (e) { /* ignore */ }
+    renderCustom();
   }
 
   function renderLetters() {
@@ -546,13 +606,18 @@
 
   function renderAll() {
     I18N.apply(UI);
-    renderHeader(); renderLetters(); renderAlpha(); renderChoices(); renderShift(); renderHints(); renderResult();
+    renderHeader(); renderCustom(); renderLetters(); renderAlpha(); renderChoices(); renderShift(); renderHints(); renderResult();
     $('#guideBody').innerHTML = '';   // rebuilt in the current language on next open
   }
 
   // ---------- game flow ----------
   function newCase() {
-    state.puzzle = state.mode === 'shift'
+    const own = state.mode === 'shift' ? customList().messages : [];
+    if (own.length) {   // own words: one after another, round and round
+      const i = state.customIdx % own.length;
+      state.customPos = i + 1; state.customIdx = i + 1;
+      state.puzzle = ENGINE.customShiftPuzzle(own[i], { avoidShift: state.last.shift, level: state.level, lang: state.msgLang });
+    } else state.puzzle = state.mode === 'shift'
       ? ENGINE.generateShiftPuzzle({ avoidMessage: state.last.msg, avoidShift: state.last.shift, level: state.level, lang: state.msgLang })
       : ENGINE.generatePuzzle(state.level, { avoidCipher: state.last.cipher, avoidMessage: state.last.msg, lang: state.msgLang });
     state.last = { cipher: state.puzzle.cipher_id, msg: state.puzzle.plaintext, shift: state.puzzle.params.shift };
@@ -689,11 +754,15 @@
   $('#shiftUp').addEventListener('click', () => setTrial(state.trial + 1));
   $('#shiftRange').addEventListener('input', e => setTrial(+e.target.value));
   $('#checkBtn').addEventListener('click', checkShift);
+  $('#customText').addEventListener('input', e => setCustom(e.target.value));
+  $('#customPlay').addEventListener('click', () => { state.customIdx = 0; $('#customCard').open = false; newCase(); });
+  $('#customClear').addEventListener('click', () => { $('#customText').value = ''; setCustom(''); state.customIdx = 0; newCase(); });
 
   document.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if ($('#guide').open) { if (k === 'escape') closeGuide(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest && e.target.closest('textarea')) return;   // typing own words
     const inControl = e.target.closest && e.target.closest('button, input');
     if (state.mode === 'shift' && !state.answered) {
       if (!inControl && (k === 'arrowleft' || k === '-')) { e.preventDefault(); return setTrial(state.trial - 1); }

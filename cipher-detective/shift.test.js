@@ -154,5 +154,70 @@ for (const ui of LANGS) for (const ml of LANGS) {
   eq(`${ui} text / ${ml} alphabet: "possible shifts" = ${possible}`, said, possible + ',' + possible);
 }
 
+// Your own words ("What shift?" with messages typed in a box)
+const clean = (t, l) => E.cleanMessage(t, l).text;
+eq('pl: lower case and Polish letters kept', clean('Zażółć gęślą jaźń', 'pl'), 'ZAŻÓŁĆ GĘŚLĄ JAŹŃ');
+eq('pl: punctuation becomes spaces', clean('Kot,  pies!!  i...mysz?', 'pl'), 'KOT PIES I MYSZ');
+eq('en: accents and Ł removed', clean('Café Łódź', 'en'), 'CAFE LODZ');
+eq('fr: accents, Ç, Œ and apostrophes', clean("L'été à l'école, cœur", 'fr'), 'L ETE A L ECOLE COEUR');
+eq('es: tildes go, Ñ stays', clean('¡Mañana iré al camión!', 'es'), 'MAÑANA IRE AL CAMION');
+eq('it: accents go', clean('Perché è venerdì', 'it'), 'PERCHE E VENERDI');
+eq('vi: tone marks go, Ă Â Ê Ô Ơ Ư Đ stay', clean('Xin chào, hẹn gặp ở công viên, đường', 'vi'), 'XIN CHAO HEN GĂP Ơ CÔNG VIÊN ĐƯƠNG');
+eq('vi: Ộ (dot below + circumflex) → Ô', clean('ộ ẫ ừ', 'vi'), 'Ô Â Ư');
+eq('uk: Ukrainian letters kept, Ё → Е', clean('Ґанок їжак Ёж', 'uk'), 'ҐАНОК ЇЖАК ЕЖ');
+eq('decomposed input (e + combining acute) → E in fr', clean('été', 'fr'), 'ETE');
+eq('digits stay', clean('Agent 007', 'en'), 'AGENT 007');
+eq('emoji and symbols go', clean('kot 🐱 + pies', 'pl'), 'KOT PIES');
+eq('pl: Q V X stay outside', E.cleanMessage('Xbox i Quiz', 'pl').outside.join(''), 'XQ');
+eq('it: J K W X Y outside', E.cleanMessage('Kiwi e yogurt', 'it').outside.join(''), 'KWY');
+eq('uk: Latin letters outside', E.cleanMessage('кіт cat', 'uk').outside.join(''), 'CAT');
+eq('outside letters pass through the Caesar cipher', enc('XBOX', 3, 'pl'), 'XDRX');
+
+const pc = E.parseCustom('kot\n\n  idziemy do parku  \r\n!!!\n' + 'a'.repeat(41) + '\nAla ma kota', 'pl');
+eq('parseCustom: one message per line, empty lines skipped', pc.messages.join('|'), 'KOT|IDZIEMY DO PARKU|ALA MA KOTA');
+eq('parseCustom: over 40 characters skipped', pc.tooLong.length, 1);
+eq('parseCustom: 40 characters is fine', E.parseCustom('a'.repeat(40), 'pl').messages.length, 1);
+eq('parseCustom: digits only → no letters', E.parseCustom('123\nkot', 'pl').noLetters.join(), '123');
+eq('parseCustom: empty box', E.parseCustom('', 'pl').messages.length + E.parseCustom(null, 'pl').messages.length, 0);
+
+for (const lang of LANGS) {
+  const A = E.alphabet(lang), words = [E.TEXT[lang].guide.sample, A.letters.slice(0, 2).join('').toLowerCase(), E.TEXT[lang].guide.sample.toLowerCase() + ', 2!', E.bank(lang).messages[3].toLowerCase()];
+  let bad = 0, repeats = 0, last = null, easy = 0;
+  const prng = E.makePRNG('own-' + lang);
+  for (let i = 0; i < 400; i++) {
+    const m = words[i % words.length], level = i % 2 ? 'hard' : 'easy';
+    const p = E.customShiftPuzzle(m, { rng: prng.rnd, lang, level, avoidShift: last });
+    const s = p.params.shift;
+    if (p.plaintext !== clean(m, lang) || dec(p.ciphertext, s, lang) !== p.plaintext || enc(p.plaintext, s, lang) !== p.ciphertext) bad++;
+    if (!Number.isInteger(s) || s < 1 || s > A.n - 1 || p.ciphertext === p.plaintext || !p.custom || p.mode !== 'shift') bad++;
+    if (level === 'easy' && !E.EASY_SHIFTS.includes(s)) easy++;
+    if (s === last) repeats++;
+    last = s;
+    for (const ui of LANGS) { const tx = E.shiftText(p, ui); if (tx.hints.length !== 2 || !tx.explanation.includes(String(s))) bad++; }
+  }
+  eq(`${lang}: own words decode, texts fit`, bad, 0);
+  eq(`${lang}: own words, easy shifts 3–9`, easy, 0);
+  eq(`${lang}: own words, no shift twice in a row`, repeats, 0);
+  let threw = false; try { E.customShiftPuzzle('123', { lang }); } catch (e) { threw = true; }
+  eq(`${lang}: own message without letters is refused`, threw, true);
+
+  const own = E.parseCustom(E.bank(lang).messages.slice(5, 17).map(m => m.toLowerCase()).join('\n'), lang).messages;
+  eq(`${lang}: 12 own lines read`, own.length, 12);
+  const W = E.generateWorksheet('OWN-1', 'easy', 3, lang, 'shift', own);
+  eq(`${lang}: own worksheet keeps the typed order, at most 10`, W.cases.map(c => c.plaintext).join('|'), own.slice(0, 10).join('|'));
+  eq(`${lang}: own worksheet ignores the case count`, W.cases.length, 10);
+  eq(`${lang}: own worksheet same seed → same sheet`, JSON.stringify(E.generateWorksheet('OWN-1', 'easy', 3, lang, 'shift', own)), JSON.stringify(W));
+  eq(`${lang}: own worksheet, no shift twice in a row`, W.cases.every((c, j) => !j || c.params.shift !== W.cases[j - 1].params.shift), true);
+  eq(`${lang}: "Which cipher?" ignores own words`, E.generateWorksheet('OWN-1', 'easy', 3, lang, 'which', own).cases.length, 3);
+  eq(`${lang}: empty own list → bank messages`, JSON.stringify(E.generateWorksheet('OWN-1', 'easy', 3, lang, 'shift', [])), JSON.stringify(E.generateWorksheet('OWN-1', 'easy', 3, lang, 'shift')));
+}
+// The own-words texts exist in every language, with the same keys
+const ck = Object.keys(E.TEXT.en.custom).sort().join();
+for (const ui of LANGS) {
+  eq(`${ui}: own-words texts complete`, Object.keys(E.TEXT[ui].custom).sort().join(), ck);
+  const C = E.TEXT[ui].custom;
+  eq(`${ui}: own-words functions fill in`, [C.customActive(2, 5), C.customOutside('Q X'), C.customOver(10)].every(x => /2.*5/.test(x) || x.includes('Q X') || x.includes('10')), true);
+}
+
 console.log('\n' + (fails ? `FAILURES: ${fails}` : 'ALL PASSED'));
 process.exit(fails ? 1 : 0);

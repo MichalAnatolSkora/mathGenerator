@@ -47,6 +47,10 @@
   .msg{min-height:18px;font-size:13px;margin-top:8px;color:var(--muted);}
   .msg.error{color:var(--err);font-weight:600;}
   .hint{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  textarea{font:600 14px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:7px 8px;border:1px solid #ccd2dd;border-radius:8px;background:#fff;width:100%;resize:vertical;text-transform:uppercase;}
+  textarea::placeholder{text-transform:none;font-weight:400;}
+  .hint.warn{color:#7a5a00;}
+  input:disabled{color:#999;background:var(--soft);}
 
   /* ---- sheets ---- */
   .stage{flex:1;min-width:0;}
@@ -106,7 +110,7 @@
     :root{--tile:5.4mm;}
     .appbar{padding:12px 14px;}
     .wrap{padding:10px;gap:12px;}
-    input[type=text],input[type=number]{font-size:16px;}   /* >=16px stops iOS zoom-on-focus */
+    input[type=text],input[type=number],textarea{font-size:16px;}   /* >=16px stops iOS zoom-on-focus */
     .sheet{padding:14px 12px;max-width:100%;}
     .sheet-head{flex-wrap:wrap;gap:10px;}
     .namebox{flex:1 1 100%;}
@@ -172,10 +176,18 @@
       <div class="hint" data-i18n="msgLangHint"></div>
     </div>
 
+    <div class="grp" id="customGrp" hidden>
+      <h2 data-i18n="customTitle">✏️ Your own words</h2>
+      <textarea id="customText" rows="5" spellcheck="false" autocomplete="off" data-i18n-attr="placeholder:customPlaceholder,aria-label:customTitle"></textarea>
+      <div class="hint" data-i18n="customHelp"></div>
+      <div class="hint warn" id="customNote" aria-live="polite"></div>
+    </div>
+
     <div class="grp">
       <h2 data-i18n="cases">Cases</h2>
       <input type="number" id="count" min="1" max="10" step="1" value="6" data-i18n-attr="aria-label:cases" aria-label="Number of cases">
-      <div class="hint" data-i18n="casesHint"></div>
+      <div class="hint" id="casesHint" data-i18n="casesHint"></div>
+      <div class="hint" id="customCasesHint" hidden></div>
     </div>
 
     <div class="grp">
@@ -210,11 +222,12 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const STORE = 'cdw', MSG_STORE = 'cipherDetective.msgLang';
+  const CUSTOM_STORE = 'cipherDetective.custom';   // own words for "What shift?", one message per line; shared with the game
   let level = 'easy', mode = 'which';   // mode: 'which' = which cipher?  'shift' = Caesar, find the shift
   let msgLang = null, msgLangExplicit = false;   // language of the messages + alphabet; follows the page language unless chosen
 
   const UI = {};
-  for (const l of Object.keys(ENGINE.TEXT)) UI[l] = ENGINE.TEXT[l].sheet;
+  for (const l of Object.keys(ENGINE.TEXT)) UI[l] = { ...ENGINE.TEXT[l].sheet, ...ENGINE.TEXT[l].custom };
   const t = (k, ...a) => I18N.t(UI, k, ...a);
   const lang = () => I18N.get();
   const TX = () => ENGINE.textFor(lang());
@@ -296,11 +309,12 @@
     }).join('') + '</div>';
   }
   /** Opening tag of a case on the sheet. A message too long for one row of tiles across the printed page
-   *  (186 mm, less a little slack; --tgap 0.8 mm, --wgap 3 mm) prints with smaller tiles instead of wrapping. */
-  function caseOpen(p) {
+   *  (186 mm, less a little slack; --tgap 0.8 mm, --wgap 3 mm) prints with smaller tiles instead of wrapping.
+   *  max: the usual tile (6.2 mm on the sheet, 5 mm in the answer key). */
+  function caseOpen(p, max = 6.2) {
     const words = p.plaintext.split(' '), n = words.reduce((a, w) => a + [...w].length, 0);
     const tile = (185 - (words.length - 1) * 3 + words.length * 0.8) / n - 0.8;
-    return tile < 6.2 ? `<div class="case fit" style="--fit:${tile.toFixed(2)}mm">` : '<div class="case">';
+    return tile < max ? `<div class="case fit" style="--fit:${tile.toFixed(2)}mm">` : '<div class="case">';
   }
   const shiftBoxHTML = value => `<span class="shiftbox">${esc(t('shiftBox'))} <span class="sbox">${value == null ? '' : esc(value)}</span></span>`;
 
@@ -369,7 +383,7 @@
   function renderKey(W, s) {
     const A = AL(), shift = s.mode === 'shift';
     const items = W.cases.map((p, i) => {
-      if (shift) return `<div class="case"><div class="kline"><b>${esc(t('caseN', i + 1))} — ${shiftBoxHTML(p.params.shift)}</b></div>
+      if (shift) return `${caseOpen(p, 5)}<div class="kline"><b>${esc(t('caseN', i + 1))} — ${shiftBoxHTML(p.params.shift)}</b></div>
         <p class="kexp">${esc(ENGINE.shiftText(p, lang()).explanation)}</p>${shiftTilesHTML(p, 'all')}</div>`;
       const c = ENGINE.CIPHERS[p.cipher_id], tx = ENGINE.cipherInfo(p.cipher_id, lang(), A), lbl = paramLabel(p.cipher_id, p.params);
       return `<div class="case"><div class="kline"><b>${esc(t('caseN', i + 1))} — ${c.icon} ${esc(tx.name)}</b>${lbl ? ` <span class="muted">(${esc(lbl)})</span>` : ''}</div>
@@ -381,20 +395,40 @@
     </div>`;
   }
 
+  /** Own words (only in "What shift?"): the note under the box, and the case count follows the messages. */
+  function customState() {
+    const shift = mode === 'shift', c = shift ? ENGINE.parseCustom($('customText').value, msgLang) : null, on = !!(c && c.messages.length);
+    $('customGrp').hidden = !shift;
+    const notes = [];
+    if (c && c.outside.length) notes.push(t('customOutside', c.outside.join(' ')));
+    if (c && c.tooLong.length) notes.push(t('customTooLong', c.tooLong.join(' · ')));
+    if (c && c.noLetters.length) notes.push(t('customNoLetters', c.noLetters.join(' · ')));
+    $('customNote').textContent = notes.join(' ');
+    $('count').disabled = on;
+    $('casesHint').hidden = on; $('customCasesHint').hidden = !on;
+    if (on) $('customCasesHint').textContent = t('customSheet') + (c.messages.length > ENGINE.CUSTOM_LIMIT ? ' ' + t('customOver', ENGINE.CUSTOM_LIMIT) : '');
+    return on ? c.messages : null;
+  }
+  function saveCustom() {
+    const v = $('customText').value;
+    try { if (v.trim()) localStorage.setItem(CUSTOM_STORE, v); else localStorage.removeItem(CUSTOM_STORE); } catch (_) { }
+  }
+
   function regenerate() {
     const s = readSettings();
     $('count').value = s.count;
     persist(s);
     const msg = $('msg'); msg.className = 'msg';
     try {
-      const W = ENGINE.generateWorksheet(s.seed, s.level, s.count, msgLang, s.mode);
+      const custom = customState();
+      const W = ENGINE.generateWorksheet(s.seed, s.level, s.count, msgLang, s.mode, custom);
       let html = renderWorksheet(W, s);
       if (s.guide) html += renderGuide(W, s);
       if (s.key) html += renderKey(W, s);
       $('out').innerHTML = html;
       document.title = `${t('sheetTitle').replace(/^\S+\s/, '')} ${s.seed} (${levelName(s.level)})`;
       const parts = [t('partSheet')]; if (s.guide) parts.push(t('partGuide')); if (s.key) parts.push(t('partKey'));
-      msg.textContent = `${t('casesCount', s.count)} · ${t('pagesCount', parts.length)} (${parts.join(' + ')}).`;
+      msg.textContent = `${t('casesCount', W.cases.length)} · ${t('pagesCount', parts.length)} (${parts.join(' + ')}).`;
     } catch (e) {
       msg.className = 'msg error'; msg.textContent = t('genError') + e.message;
     }
@@ -433,12 +467,15 @@
     $('randSeed').addEventListener('click', newWorksheet);
     $('newBtn').addEventListener('click', newWorksheet);
     $('printBtn').addEventListener('click', () => window.print());
+    let customTimer = null;
+    $('customText').addEventListener('input', () => { saveCustom(); clearTimeout(customTimer); customTimer = setTimeout(regenerate, 350); });
     I18N.onChange(() => { I18N.apply(UI); renderModeLabels(); if (!msgLangExplicit) msgLang = I18N.get(); renderMsgFlags(); regenerate(); });
   }
 
   function init() {
     const q = new URLSearchParams(location.search);
     if (!restore()) $('seed').value = randomSeed();
+    try { $('customText').value = localStorage.getItem(CUSTOM_STORE) || ''; } catch (_) { }
     if (q.get('seed')) $('seed').value = q.get('seed');
     if (ENGINE.LEVELS[q.get('level')]) level = q.get('level');
     if (q.get('mode') === 'shift' || q.get('mode') === 'which') mode = q.get('mode');

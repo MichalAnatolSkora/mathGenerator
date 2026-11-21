@@ -71,6 +71,10 @@ then visit <http://localhost:8123/cipher-detective/> (game) or
   shift is right, so the child reads it off the wheel. **🔓 Check** — each wrong check costs a star
   (3 tries, the third wrong one closes the case); hint 1 points at the shortest code word, hint 2
   gives the first letter of the message. Keys: `←`/`→` turn the wheel, `Enter` checks.
+- **✏️ Your own words** (only in *What shift?*, a folded box above the case, closed so the child does not see the
+  answers): type words or short sentences, one per line, up to 40 characters each. The game then codes them one
+  after another (round and round) instead of bank messages, with a random shift (3–9 on Easy); the case shows
+  "Your words: 2 of 5". Empty the box (**Clear**) to go back to random messages.
 - Keyboard: `1`–`6` pick a cipher, `H` hint, `M` magnifier, `A` alphabet, `G` guide, `Enter`/`N` next case.
 - Stars, streak and solved count are saved in `localStorage` (Reset progress clears them).
 
@@ -80,6 +84,16 @@ then visit <http://localhost:8123/cipher-detective/> (game) or
   the box and the decoded message in the white boxes under the code; **Easy** gives the first letter
   of every message, **Hard** gives none; the guide page explains how to find a shift and the answer
   key shows the shift and the message; never the same shift twice in a row).
+- **✏️ Your own words** (*What shift?* only) — the same box as in the game, and the same text: it is kept in
+  `localStorage` (`cipherDetective.custom`), so words typed in the game appear on the worksheet and the other way
+  round. One case per message in the typed order, at most 10 (the case count is then switched off); the seed still
+  picks the shifts, so the same seed + the same words give the same sheet.
+- **How own words are cleaned** (`ENGINE.cleanMessage`, `parseCustom`): capitals; accents the message alphabet does
+  not have are dropped, keeping those it has (Polish Ą Ł Ż stay, French É → E, Vietnamese tone marks go but Ă Ô Ơ Ư Đ
+  stay, Ộ → Ô, Spanish Ñ stays); Ł Đ Œ Æ Ø that do not decompose are folded by hand (Ł → L, Œ → OE); punctuation,
+  emoji and other signs become spaces. Letters still outside the alphabet (Q V X in Polish, J K W X Y in Italian,
+  Latin letters in Ukrainian) and digits stay and pass through the cipher unchanged; the box says which. Lines over
+  40 characters or without a letter are skipped, with a note. Own words skip the kid-safe word list on purpose.
 - **Seed** — the same seed + level + task always gives the same worksheet (and the same answer key).
   A longer worksheet starts with the same cases as a shorter one.
 - **Level** Easy (3 ciphers) or Hard (6). **Cases** 1–10; about 6 fit on one A4 page.
@@ -113,6 +127,9 @@ ENGINE.generateWorksheet('SPY-4821', 'hard', 6, 'pl')
 ENGINE.generateShiftPuzzle({ lang: 'pl' })   // "What shift?": a Caesar puzzle with mode:'shift' and its own hints
 ENGINE.shiftText(puzzle, 'en')           // → { hints, explanation } for a shift puzzle
 ENGINE.generateWorksheet('SPY-4821', 'easy', 6, 'pl', 'shift')   // Caesar-only worksheet, mode:'shift'
+ENGINE.parseCustom('kot\nCzekam w parku!', 'pl')   // → { messages:['KOT','CZEKAM W PARKU'], outside, tooLong, noLetters }
+ENGINE.customShiftPuzzle('KOT', { lang: 'pl', level: 'easy' })   // "What shift?" puzzle from an own message (custom:true)
+ENGINE.generateWorksheet('SPY-4821', 'easy', 6, 'pl', 'shift', ['KOT', 'CZEKAM W PARKU'])   // one case per own message
 ```
 
 The same puzzle JSON (with `hint2`) is shown under "Puzzle JSON" after each answer in the game.

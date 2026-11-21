@@ -402,6 +402,76 @@ const ENGINE = (() => {
     return { ...p, mode: 'shift', hint: text.hints[0], hints: text.hints, explanation: text.explanation };
   }
 
+  // ---------- your own words ("What shift?" with messages typed by a parent, teacher or child) ----------
+  /** Longest own message, in characters (spaces included); longer ones are skipped. */
+  const CUSTOM_MAX = 40;
+  /** At most this many own messages on one worksheet. */
+  const CUSTOM_LIMIT = 10;
+  /** Letters that do not decompose into base + mark. */
+  const FOLD = { 'Ł': 'L', 'Đ': 'D', 'Ø': 'O', 'Æ': 'AE', 'Œ': 'OE', 'Þ': 'TH', 'Ð': 'D', 'Ħ': 'H', 'Ŧ': 'T', 'Ŀ': 'L', 'Ŋ': 'N', 'ẞ': 'SS' };
+  /** One character in the form of the message alphabet A: the letter itself if A has it, otherwise the same letter
+   *  with as many of its accents kept as A allows (Vietnamese Ộ → Ô, French É → E, Polish keeps Ą), otherwise
+   *  the bare letter (which stays outside A). */
+  function foldChar(ch, A) {
+    if (A.has(ch)) return ch;
+    if (FOLD[ch]) return FOLD[ch];
+    const d = [...ch.normalize('NFD')], base = d[0], marks = d.slice(1);
+    for (let size = marks.length - 1; size >= 1; size--) {          // keep the most marks that still give a letter of A
+      for (let m = 0; m < 1 << marks.length; m++) {
+        let bits = 0; for (let b = m; b; b >>= 1) bits += b & 1;
+        if (bits !== size) continue;
+        const c = (base + marks.filter((_, i) => m & (1 << i)).join('')).normalize('NFC');
+        if (A.has(c)) return c;
+      }
+    }
+    return FOLD[base] || base;
+  }
+  /** Clean one typed message for the alphabet of `lang`: capitals, accents the alphabet does not have removed,
+   *  punctuation and other signs turned into spaces, single spaces. Letters and digits that are still not in the
+   *  alphabet stay and pass through the cipher unchanged; they are listed in `outside`.
+   *  → { text, outside: [characters], letters: number of alphabet letters } */
+  function cleanMessage(raw, lang) {
+    const A = alphabet(lang);
+    let text = '';
+    for (const ch of String(raw).normalize('NFC').toUpperCase()) {
+      if (/[\p{L}\p{N}]/u.test(ch)) text += /\p{N}/u.test(ch) && !/[0-9]/.test(ch) ? ' ' : foldChar(ch, A);
+      else if (/\p{M}/u.test(ch)) continue;                          // a loose accent
+      else text += ' ';
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    const chars = [...text].filter(ch => ch !== ' ');
+    return { text, outside: [...new Set(chars.filter(ch => !A.has(ch)))], letters: chars.filter(ch => A.has(ch)).length };
+  }
+  /** Own messages from a text box, one per line, cleaned for `lang`.
+   *  → { messages, outside: [characters left unchanged], tooLong: [lines over CUSTOM_MAX], noLetters: [lines without a letter of the alphabet] } */
+  function parseCustom(raw, lang) {
+    const out = { messages: [], outside: [], tooLong: [], noLetters: [] }, outside = new Set();
+    for (const line of String(raw || '').split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const c = cleanMessage(line, lang);
+      if (!c.text) continue;
+      if ([...c.text].length > CUSTOM_MAX) { out.tooLong.push(line.trim()); continue; }
+      if (!c.letters) { out.noLetters.push(line.trim()); continue; }
+      out.messages.push(c.text);
+      c.outside.forEach(ch => outside.add(ch));
+    }
+    out.outside = [...outside];
+    return out;
+  }
+  /** A "What shift?" puzzle for an own message (already cleaned by cleanMessage).
+   *  opts: { rng, lang, level ('easy' → shift from EASY_SHIFTS), avoidShift }. Checked by decrypting, like every puzzle. */
+  function customShiftPuzzle(plaintext, opts = {}) {
+    const rng = opts.rng || Math.random, lang = ALPHA[opts.lang] ? opts.lang : 'en', A = alphabet(lang);
+    const text = cleanMessage(plaintext, lang).text;
+    if (!text || ![...text].some(ch => A.has(ch))) throw new Error('message has no letters of the alphabet');
+    const params = CIPHERS.caesar.params(rng, A, bank(lang), { mode: 'shift', shifts: opts.level === 'easy' ? EASY_SHIFTS : null, avoidShift: opts.avoidShift });
+    const ciphertext = CIPHERS.caesar.enc(text, params, A);
+    if (CIPHERS.caesar.dec(ciphertext, params, A) !== text || ciphertext === text) throw new Error('Caesar check failed for: ' + text);
+    const p = { cipher_id: 'caesar', params, plaintext: text, ciphertext, lang, mode: 'shift', custom: true };
+    const tx = shiftText(p, lang);
+    return { ...p, hint: tx.hints[0], hints: tx.hints, explanation: tx.explanation };
+  }
+
   /** Friendly reason why the child's guess does not fit this puzzle ('' if nothing simple to say). */
   function whyNot(guess, puzzle, lang) {
     const actual = puzzle.cipher_id;
@@ -467,11 +537,22 @@ const ENGINE = (() => {
    * and no message repeats. mode 'shift' ("What shift?") deals Caesar cases only, for finding the shift
    * (easy: shifts from EASY_SHIFTS).
    */
-  function generateWorksheet(seed, level, count, lang, mode) {
+  function generateWorksheet(seed, level, count, lang, mode, custom) {
     const allowed = LEVELS[level];
     if (!allowed) throw new Error('Unknown level: ' + level);
     lang = ALPHA[lang] ? lang : 'en';
     const shift = mode === 'shift';
+    if (shift && custom && custom.length) {   // own messages: one case each, in the order typed (at most 10)
+      const prng = makePRNG(String(seed) + '|' + level + '|' + lang + '|custom');
+      const cases = [];
+      let last = null;
+      for (const m of custom.slice(0, CUSTOM_LIMIT)) {
+        const p = customShiftPuzzle(m, { rng: prng.rnd, lang, level, avoidShift: last });
+        last = p.params.shift;
+        cases.push(p);
+      }
+      return { seed: String(seed), level, count: cases.length, lang, mode: 'shift', custom: true, cases };
+    }
     count = Math.max(1, Math.min(bank(lang).messages.length, Math.floor(count) || 1));
     const prng = makePRNG(String(seed) + '|' + level + '|' + lang + (shift ? '|shift' : ''));
     const used = new Set(), cases = [];
@@ -497,7 +578,7 @@ const ENGINE = (() => {
   }
 
   return { CIPHERS, LEVELS, ALPHABETS, BANK, TEXT, alphabet, bank, textFor, encrypt, decrypt, letterPairs, example,
-           puzzleText, shiftText, generateShiftPuzzle, EASY_SHIFTS, cipherInfo, cipherName, cipherFull, resolve, generatePuzzle, validatePuzzle, checkMessage, whyNot, makePRNG, generateWorksheet, mod, modInverse };
+           puzzleText, shiftText, generateShiftPuzzle, EASY_SHIFTS, cleanMessage, parseCustom, customShiftPuzzle, CUSTOM_MAX, CUSTOM_LIMIT, cipherInfo, cipherName, cipherFull, resolve, generatePuzzle, validatePuzzle, checkMessage, whyNot, makePRNG, generateWorksheet, mod, modInverse };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
