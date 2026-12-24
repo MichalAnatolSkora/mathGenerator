@@ -230,26 +230,27 @@
   .diploma .signs span{display:block;width:60mm;border-top:0.3mm solid #333;padding-top:1.5mm;}
 
   /* ---- phone ---- */
-  @media (max-width:600px){
+  /* not in #measure: a phone splits the sheet into the same A4 pages as a computer */
+  @media screen and (max-width:600px){
     .appbar{padding:12px 14px;}
     .wrap{padding:10px;gap:12px;}
     input[type=text]{font-size:16px;}   /* >=16px stops iOS zoom-on-focus */
     .sheet{padding:14px 10px;}
-    .sheet-head{flex-wrap:wrap;gap:10px;}
-    .namebox{flex:1 1 100%;}
-    .cols2,.pwlist{grid-template-columns:1fr;}
-    .duo,.colorwrap{flex-direction:column;}
-    .csteps{grid-template-columns:1fr;}
-    .cheat{grid-template-columns:1fr 1fr;grid-auto-flow:row;grid-template-rows:none !important;}
-    .dict{grid-template-columns:auto 1fr;}
-    .dict .arr{display:none;}
-    .pairs{column-gap:14mm;}
-    .diploma{padding:16px 10px;min-height:0;}
-    .stasks{grid-template-columns:1fr;}
-    .night .night-scene{float:none;display:block;width:100%;max-width:110mm;margin:0 auto 2mm;}
-    .diploma .line{width:100%;}
-    .diploma .signs{gap:16px;width:100%;}
-    .diploma .signs span{width:auto;flex:1;}
+    .sheet:not(#measure) .sheet-head{flex-wrap:wrap;gap:10px;}
+    .sheet:not(#measure) .namebox{flex:1 1 100%;}
+    .sheet:not(#measure) .cols2,.sheet:not(#measure) .pwlist{grid-template-columns:1fr;}
+    .sheet:not(#measure) .duo,.sheet:not(#measure) .colorwrap{flex-direction:column;}
+    .sheet:not(#measure) .csteps{grid-template-columns:1fr;}
+    .sheet:not(#measure) .cheat{grid-template-columns:1fr 1fr;grid-auto-flow:row;grid-template-rows:none !important;}
+    .sheet:not(#measure) .dict{grid-template-columns:auto 1fr;}
+    .sheet:not(#measure) .dict .arr{display:none;}
+    .sheet:not(#measure) .pairs{column-gap:14mm;}
+    .sheet:not(#measure) .diploma{padding:16px 10px;min-height:0;}
+    .sheet:not(#measure) .stasks{grid-template-columns:1fr;}
+    .sheet:not(#measure) .night .night-scene{float:none;display:block;width:100%;max-width:110mm;margin:0 auto 2mm;}
+    .sheet:not(#measure) .diploma .line{width:100%;}
+    .sheet:not(#measure) .diploma .signs{gap:16px;width:100%;}
+    .sheet:not(#measure) .diploma .signs span{width:auto;flex:1;}
   }
 
   /* ---- print ---- */

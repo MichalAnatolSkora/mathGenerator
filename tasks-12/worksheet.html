@@ -56,13 +56,18 @@
   .key-list b.kn{display:inline-block;min-width:6mm;}
   .key-list .m{font-size:13px;}
   .key-list .ka{color:#333;}
+  .measure .sheet-head{flex-wrap:nowrap;gap:18px;}   /* the head as on paper, on a phone too (kit.css wraps it there) */
+  .measure .namebox{flex:0 1 230px;}
   .measure .print-qr-more{display:block !important;}   /* hidden on narrow screens, printed always */
   .measure{position:absolute !important;left:-10000px;top:0;visibility:hidden;width:210mm !important;max-width:none !important;padding:12mm !important;}
-  @media (max-width:600px){
-    .pairs{grid-template-columns:auto auto auto;gap:2mm 4mm;}
-    .ch.row{grid-template-columns:1fr 1fr;}
-    .mrow.o{grid-template-columns:repeat(3,1fr);}
-    .key-cols{grid-template-columns:1fr;}
+  @media screen and (max-width:600px){
+    /* not in .measure: the pages are laid out for paper on a phone too */
+    .sheet:not(.measure) .pairs{grid-template-columns:auto auto auto;gap:2mm 4mm;}
+    .sheet:not(.measure) .ch.row{grid-template-columns:1fr 1fr;}
+    .sheet:not(.measure) .mrow.o{grid-template-columns:repeat(3,1fr);}
+    .sheet:not(.measure) .key-cols{grid-template-columns:1fr;}
+    .sheet:not(.measure) .tb,.sheet:not(.measure) .key-list > div{overflow-x:auto;}
+    .sheet:not(.measure) table.ft th,.sheet:not(.measure) table.ft td{padding:1mm 1.5mm;min-width:0;}
   }
   @media print{
     .pairs{grid-template-columns:auto 26mm 26mm;gap:2.4mm 8mm;}

@@ -156,6 +156,12 @@ const I18N = (() => {
     + 'select.pics option::checkmark{display:none}select.pics selectedcontent{display:inline-flex;align-items:center;gap:8px}'
     + 'select.pics .flag{width:21px;height:14px;flex:none;border-radius:2px;box-shadow:0 0 0 1px rgba(0,0,0,.15)}';
   document.head.appendChild(style);
+  if (!document.querySelector('link[rel~="icon"]')) {   // the puzzle piece in the browser tab, on every page
+    const icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.href = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🧩</text></svg>');
+    document.head.appendChild(icon);
+  }
   document.documentElement.lang = lang;
   document.addEventListener('DOMContentLoaded', () => { renderSwitchers(); decorateLinks(); });
 

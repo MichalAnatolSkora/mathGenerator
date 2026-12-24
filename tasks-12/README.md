@@ -27,7 +27,7 @@ instead of the new price, the part left instead of the part read), and the tests
 ## Worksheet
 
 - **Topic**: the whole test (default, all 30 tasks, about 5 pages), mixed (8 tasks, two of each section, at most one
-  big one, always one A4 page) or one section.
+  big one; 6 with the big table of parts; drawn until the heights in `T12.HEIGHT` fit, so always one A4 page) or one section.
 - **Group** A or B: the same kinds of tasks with different numbers, for two rows of desks.
 - **Squared paper for working** (default on): tasks that need working get squared paper (5 mm squares); the free space
   of each page is shared among them, so a page is full but never longer than A4.

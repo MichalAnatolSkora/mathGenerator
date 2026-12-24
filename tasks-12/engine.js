@@ -411,6 +411,16 @@ const T12 = (() => {
   const BIG = ['fracTable', 'matchFracDec', 'shopExpr', 'pagesExpr'];
   /** How many tasks of each section the mixed page takes. */
   const MIX = { nat: 2, frac: 2, ops: 2, dec: 2 };
+  /** Height of every task on paper in mm, with the least squared paper: the most seen in seven languages × 80 codes. */
+  const HEIGHT = {
+    mentalAS: 32, sumDiff: 38, mulDiv: 37, prodQuot: 29, shopExpr: 56, pagesExpr: 56,
+    fracAsDiv: 19, decToFrac: 21, compareMixedDec: 35, fracTable: 87, priceCompare: 35, matchFracDec: 39, trueFalse: 28, decExpansion: 31, nthDigit: 29, orderNumbers: 36,
+    fracAddSame: 19, fracMul: 31, fracDivide: 31, wholeFromPart: 25, mixedOpsOrder: 31, mixedAddSub: 31, averageExpr: 37,
+    decParen: 29, inches: 28, decOrderOps: 29, curtain: 32, fracOfQty: 25, discount: 28, unitPrice: 23,
+  };
+  /** Room for the tasks on the mixed page in mm: A4 less the margins and the tallest sheet head. */
+  const MIX_ROOM = 240;
+  const heightOf = ids => ids.reduce((a, id) => a + HEIGHT[id], 0);
 
   function task(rnd, id) {
     if (!GEN[id]) throw new Error('unknown task ' + id);
@@ -422,7 +432,17 @@ const T12 = (() => {
     if (topic === 'all') return TYPES.map(t => t.id);
     if (BY_SEC[topic]) return BY_SEC[topic].slice();
     if (topic !== 'mix') throw new Error('unknown topic ' + topic);
+    // draw until the tasks fit on one page (the first draw does about half of the time)
     const r = K.rng(`${seed}|mix`);
+    let best = null;
+    for (let i = 0; i < 200; i++) {
+      const ids = drawMix(r);
+      if (heightOf(ids) <= MIX_ROOM) return ids;
+      if (!best || heightOf(ids) < heightOf(best)) best = ids;
+    }
+    return best;
+  }
+  function drawMix(r) {
     const out = [];
     let big = 0;
     for (const sec of SECTIONS) {
@@ -434,9 +454,11 @@ const T12 = (() => {
       }
       out.push(...chosen.sort((a, b) => BY_SEC[sec].indexOf(a) - BY_SEC[sec].indexOf(b)));
     }
+    // the table of parts takes the room of three tasks: its own, the other one of its section and one of the first section
+    if (out.includes('fracTable')) return out.filter((id, j) => id === 'fracTable' || (j > 0 && SEC_OF[id] !== 'frac'));
     return out;
   }
 
-  return { TYPES, SECTIONS, BY_SEC, BIG, MIX, task, sheet, Q, add, sub, mul, div, cmp, dec, mx, expand, periodic, digitAt, D };
+  return { TYPES, SECTIONS, BY_SEC, BIG, MIX, HEIGHT, MIX_ROOM, task, sheet, Q, add, sub, mul, div, cmp, dec, mx, expand, periodic, digitAt, D };
 })();
 if (typeof module !== 'undefined') module.exports = T12;

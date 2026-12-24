@@ -151,7 +151,8 @@ for (const topic of ['mix', 'nat', 'frac', 'ops', 'dec', 'all']) {
     const ids = T.sheet(`S${i}`, topic);
     ok(`${topic}: known ids`, ids.every(id => T.TYPES.some(x => x.id === id)));
     if (topic === 'mix') {
-      ok('mix: 8 tasks', ids.length === 8, ids);
+      ok('mix: 8 tasks, 6 with the big table', ids.length === (ids.includes('fracTable') ? 6 : 8), ids);
+      ok('mix: fits on one page', ids.reduce((a, id) => a + T.HEIGHT[id], 0) <= T.MIX_ROOM, ids);
       ok('mix: at most one big task', ids.filter(id => T.BIG.includes(id)).length <= 1, ids);
       ok('mix: in test order', ids.every((id, k) => !k || T.TYPES.findIndex(x => x.id === id) > T.TYPES.findIndex(x => x.id === ids[k - 1])), ids);
     }

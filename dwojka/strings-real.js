@@ -93,17 +93,17 @@ const DW2_REAL = {
     },
   },
   vi: {
-    optReal: 'Trang «Chuyện thật ra sao?» có ảnh',
+    optReal: 'Trang “Chuyện thật ra sao?” có ảnh',
     real: {
       title: 'Chuyện thật ra sao?', sub: 'Săn đài phát bí mật trong những năm 1930',
       s1: ['👂 Đôi tai của Dwójka', 'Cục Mật mã của Phòng II có bảy trạm nghe cố định. Ba trạm nghe nước Đức: số 3 ở Krzesławice gần Kraków, số 4 ở Poznań và số 5 ở Starogard. Bốn trạm nghe Liên Xô, nước được coi là mối đe dọa lớn nhất: số 1 ở Warszawa, số 2 ở Lida, số 6 ở Równe và số 7 ở Kołomyja. Điện khẩn được gửi ngay bằng điện báo, còn lại thì mỗi ngày có người đưa thư mang theo tàu hỏa về Warszawa. Vài giờ sau, chúng đã nằm trên bàn các nhà mật mã.'],
-      s2: ['🧭 Không chỉ «cái gì», mà cả «từ đâu»', 'Tình báo vô tuyến không chỉ đọc điện. Họ còn đo xem mỗi đài phát nước ngoài phát từ hướng nào. Nhờ những phép đo ấy, người ta biết các bộ chỉ huy và đơn vị Đức đóng ở đâu, và nhận ra khi nào bắt đầu tập trận: lúc đó các đài phát làm việc nhiều khác thường.'],
+      s2: ['🧭 Không chỉ “cái gì”, mà cả “từ đâu”', 'Tình báo vô tuyến không chỉ đọc điện. Họ còn đo xem mỗi đài phát nước ngoài phát từ hướng nào. Nhờ những phép đo ấy, người ta biết các bộ chỉ huy và đơn vị Đức đóng ở đâu, và nhận ra khi nào bắt đầu tập trận: lúc đó các đài phát làm việc nhiều khác thường.'],
       s3: ['🕵️ Săn gián điệp', 'Trưởng Cục Mật mã, trung tá Gwido Langer, còn phụ trách truy tìm các đài phát bí mật của tình báo nước ngoài hoạt động ở Ba Lan. Hỗ trợ các trạm cố định có những nhóm nghe lưu động để phát hiện đài phát của gián điệp và các đội phản gián vô tuyến. Năm 1939 có bốn nhóm như vậy và dự định lập nhóm thứ năm, mỗi nhóm cho hai quân khu.'],
       stepsT: 'Truy tìm một đài phát, từng bước một',
       steps: [
         'Các trạm cố định, cách nhau hàng trăm kilômét, nghe thấy một đài phát lạ và đo hướng. Các đường trên bản đồ cắt nhau gần một thành phố nào đó.',
         'Một nhóm lưu động đến thành phố đó với máy thu và một ăng-ten khung có thể xoay.',
-        'Ăng-ten khung thật sự «nghe» được hướng. Khi quay cạnh về phía đài phát, nó thu to nhất; khi quay mặt về phía đài phát, nó gần như không thu được gì, vì hai bên khung bắt sóng cùng một lúc và hai dòng điện triệt tiêu nhau. Người ta tìm đúng chỗ im lặng đó, vì nó dễ xác định chính xác hơn chỗ to nhất.',
+        'Ăng-ten khung thật sự “nghe” được hướng. Khi quay cạnh về phía đài phát, nó thu to nhất; khi quay mặt về phía đài phát, nó gần như không thu được gì, vì hai bên khung bắt sóng cùng một lúc và hai dòng điện triệt tiêu nhau. Người ta tìm đúng chỗ im lặng đó, vì nó dễ xác định chính xác hơn chỗ to nhất.',
         'Khung cho biết một đường thẳng, nhưng không cho biết đài phát ở phía nào của đường. Vì vậy người ta đo từ nhiều phố, ngày càng gần: từ một quận thành một dãy nhà, rồi từ dãy nhà thành một ngôi nhà. Giống Nhiệm vụ 3, nhưng là thật.',
         'Gián điệp biết có thể bị nghe, nên phát thật ngắn và đổi chỗ. Tốc độ là quan trọng nhất.',
       ],
@@ -118,7 +118,7 @@ const DW2_REAL = {
       q: ['Có bao nhiêu trạm cố định nghe nước Đức, bao nhiêu trạm nghe Liên Xô?', 'Dùng thước đo trên bản đồ khoảng cách từ Starogard đến Poznań rồi đổi theo tỉ lệ. Khoảng bao nhiêu kilômét?', 'Một nhóm lưu động đo một lần mất nửa phút, còn gián điệp phát trong 3 phút. Nhóm kịp đo bao nhiêu lần?'],
       answers: ['3 trạm nghe nước Đức, 4 trạm nghe Liên Xô.', km => `Khoảng ${km} km (kết quả từ khoảng 180 đến 230 km là được).`, '6 lần đo (3 phút là 6 lần nửa phút).'],
       sourcesT: 'Nguồn:',
-      sources: 'P. Kołakowski, «Z działalności polskiego radiowywiadu na kierunku niemieckim w latach trzydziestych XX w.», Dzieje Najnowsze 53 (2021), số 1; Wikipedia: Biuro Szyfrów, Gwido Langer, Pałac Saski. Ảnh (phạm vi công cộng, Wikimedia Commons): «Radio News», tháng 7 năm 1927; Lưu trữ Quân sự Trung ương (Ba Lan); A. Jankowski, «Warszawa», khoảng 1920–1925.',
+      sources: 'P. Kołakowski, “Z działalności polskiego radiowywiadu na kierunku niemieckim w latach trzydziestych XX w.”, Dzieje Najnowsze 53 (2021), số 1; Wikipedia: Biuro Szyfrów, Gwido Langer, Pałac Saski. Ảnh (phạm vi công cộng, Wikimedia Commons): “Radio News”, tháng 7 năm 1927; Lưu trữ Quân sự Trung ương (Ba Lan); A. Jankowski, “Warszawa”, khoảng 1920–1925.',
     },
   },
   fr: {

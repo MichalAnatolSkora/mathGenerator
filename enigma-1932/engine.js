@@ -274,7 +274,7 @@ const E32 = (() => {
    * letter p + k at spot p. On a rotor the way runs along the white path, red just outside its middle, blue just inside.
    */
   function assembled(win, t, sizeMm, label) {
-    const k = { frame: 0, left: win[0], middle: win[1], right: win[2], mirror: 0 };
+    const k = { frame: 0, plug: 0, left: win[0], middle: win[1], right: win[2], mirror: 0 };
     const marks = { frame: [], plug: [], right: [], middle: [], left: [], mirror: [] }, way = [];
     if (t) {
       // the plugboard ring: in from the key (spot t0) to spot t1, back from spot t8 to the lamp (spot t9)
