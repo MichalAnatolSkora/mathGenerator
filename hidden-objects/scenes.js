@@ -64,8 +64,10 @@
   const footOf = sl => [sl.x - Math.cos(sl.ang) * sl.hw, sl.y - Math.sin(sl.ang) * sl.hw];
   const inGrass = (q, f, sl) => { const [x, y] = footOf(sl); sod(q, x + q.r(-1, 1) * sl.sc, y + 0.6 * sl.sc, sl.sc * q.r(0.9, 1.15)); };
   const inSand = (q, f, sl) => { const [x, y] = footOf(sl); mound(q, x, y + 0.4 * sl.sc, sl.sc); };
-  const asPlant = (q, f, sl) => { const [x, y] = footOf(sl); leaf(q, x, y - 0.5 * sl.sc, UP - 0.9, sl.sc * 1.5); leaf(q, x, y - 0.5 * sl.sc, UP + 0.9, sl.sc * 1.4); inGrass(q, f, sl); };
-  const asBranch = (q, f, sl) => { for (const [k, da] of [[0.25, -1], [0.6, 1], [0.85, -0.8]]) leaf(q, f.x + Math.cos(sl.ang) * (k - 0.5) * 1.2 * f.r, f.y + Math.sin(sl.ang) * (k - 0.5) * 1.2 * f.r, sl.ang + da, sl.sc * 1.2); };
+  const asPlant = (q, f, sl) => { const [x, y] = footOf(sl); const k = Math.min(sl.sc * 1.4, f.r * 0.16); leaf(q, x, y - 0.3 * sl.sc, UP - 1.15, k); leaf(q, x, y - 0.3 * sl.sc, UP + 1.15, k); sod(q, x, y + 0.9 * sl.sc, Math.min(sl.sc, f.r * 0.13)); };
+  /** Two small leaves where an object that stands in for a leaf grows from the stem. */
+  const onStem = (q, f, sl) => { const [x, y] = footOf(sl), k = Math.min(sl.sc, f.r * 0.12); for (const d of [-0.9, 0.9]) leaf(q, x, y, sl.ang + d, k); };
+  const asBranch = (q, f, sl) => { for (const [k, da] of [[0.25, -1], [0.6, 1], [0.85, -0.8]]) leaf(q, f.x + Math.cos(sl.ang) * (k - 0.5) * 1.2 * f.r, f.y + Math.sin(sl.ang) * (k - 0.5) * 1.2 * f.r, sl.ang + da, Math.min(sl.sc * 1.2, f.r * 0.13)); };
   const asFruit = (q, f, sl) => { const [x, y] = footOf(sl); q.l([[x + 0.6 * sl.sc, y - 4 * sl.sc], [x + 0.3 * sl.sc, y - 1.5 * sl.sc], [x, y + 0.8 * sl.sc]]); leaf(q, x + 0.5 * sl.sc, y - 2.4 * sl.sc, -0.4, sl.sc * 1.2); };
   const onPeg = (q, f, sl) => { const [x, y] = footOf(sl), s = sl.sc; box(q, x - 0.7 * s, y - 1.8 * s, x + 0.7 * s, y + 1.6 * s, { t: 1 }); };
   /** Short bars from a window frame to the object in it. */
@@ -104,11 +106,14 @@
     g.e(0, 0, r, r, { n: 12 });
     if (face) { eye(g, -3, -1.6, 0.7); eye(g, 3, -1.6, 0.7); g.l([[-3.6, 2.4], [0, 4.6], [3.6, 2.4]], T); }
   }
-  const farBird = (g, x, y, s) => g.l([[x - 3.2 * s, y - 0.6 * s], [x - 1.5 * s, y - 2.2 * s], [x, y], [x + 1.5 * s, y - 2.2 * s], [x + 3.2 * s, y - 0.6 * s]], T);
-  function sky(g, hz) {
-    sun(g.thing().at(g.chance(0.5) ? g.r(16, 52) : g.r(W - 52, W - 16), g.r(14, 24), g.r(0.9, 1.15)));
-    for (let x = g.r(-12, 20); x < W + 6; x += g.r(36, 56)) { const s = g.r(0.75, 1.15); cloud(g.thing().at(x + 18 * s, g.r(11, hz * 0.52), s)); }
-    for (let i = g.ri(4, 7); i > 0; i--) farBird(g, g.r(12, W - 12), g.r(8, hz * 0.7), g.r(0.6, 1));
+  const farBird = (g, x, y, s) => g.l([[x - 3.8 * s, y - 0.9 * s], [x - 1.9 * s, y - 2.1 * s], [x, y, 1], [x + 1.9 * s, y - 2.1 * s], [x + 3.8 * s, y - 0.9 * s]], T);
+  /** right = the sun stands on the right. Clouds and birds keep apart. */
+  function sky(g, hz, right) {
+    const taken = [], sx = right ? g.r(W - 50, W - 18) : g.r(18, 50), sy = g.r(16, 24), away = (x, y, w, h) => taken.every(t => Math.abs(t[0] - x) > t[2] + w || Math.abs(t[1] - y) > t[3] + h);
+    sun(g.thing().at(sx, sy, g.r(0.9, 1.1)));
+    for (let x = g.r(-12, 20); x < W + 6; x += g.r(36, 56)) { const s = g.r(0.75, 1.15), cx = x + 18 * s, y = g.r(11, hz * 0.52); taken.push([cx, y, 22 * s, 9 * s]); cloud(g.thing().at(cx, y, s)); }
+    g.thing(); taken.push([sx, sy, 19, 19]);
+    for (let i = 0, n = g.ri(5, 8); i < 60 && n > 0; i++) { const x = g.r(12, W - 12), y = g.r(8, hz * 0.75), s = g.r(0.6, 1); if (away(x, y, 5, 4)) { farBird(g, x, y, s); taken.push([x, y, 5, 4]); n--; } }
   }
   /** Two far ridges behind the horizon; deco = 'trees' (a row of tiny trees), 'fields' (furrows), 'rocks'. */
   function hills(g, hz, deco) {
@@ -151,7 +156,7 @@
         for (let x = 6; x < W; x += 14) pts.push([x, hz + 1.5 * Math.sin(x / 40 + ph)]);
         pts.push([W + 6, hz + 2, 1], [W + 6, HH + 6, 1]);
         g.b(pts);
-        for (let i = 0; i < 26; i++) { const y = hz + 10 + g.r(0, 1) * (HH - hz - 14), r = 3 + 9 * size(y); g.slot(g.r(8, W - 8), y, r, r, null, { after, p: 0.55, cap: 99 }); }
+        for (let i = 0; i < 26; i++) { const y = hz + 10 + g.r(0, 1) * (HH - hz - 14), r = 3 + 7 * size(y); g.slot(g.r(8, W - 8), y, r, r, null, { after, p: 0.25, cap: 99 }); }
         for (let i = 0; i < n; i++) { const y = hz + 4 + g.r(0, 1) ** 0.8 * (HH - hz - 5); marks(g, g.r(2, W - 2), y, size(y) * g.r(0.7, 1.1)); }
       },
       /** n things on the ground. o.t = [from, to]: how near (0 = horizon, 1 = bottom edge); o.w, o.h = half
@@ -167,6 +172,8 @@
           items.push(c); break;
         }
       },
+      /** Nothing that must stay in sight (an animal, a fence) stands in the box. */
+      clear: (x0, y0, x1, y1) => items.every(p => !p.keep || p.box[2] < x0 || p.box[0] > x1 || p.box[3] < y0 || p.box[1] > y1),
       draw() { items.sort((a, b) => a.y - b.y); for (const it of items) it.fn(g.thing(it.keep).at(it.x, it.y, it.s, 0, it.flip)); },
     };
     return L;
@@ -180,7 +187,7 @@
     const left = [], right = [];
     for (let t = 0; t <= 1.12; t += 0.1) { const y = hz + 1.5 + t * (HH - hz); left.push([mid(t) - half(t), y]); right.push([mid(t) + half(t), y]); }
     left[0].push(1); right[0].push(1); left[left.length - 1].push(1); right[right.length - 1].push(1);
-    g.b([...left, ...right.reverse()]);
+    g.b([...left, ...right.slice().reverse()], { s: 'none' }); g.l(left); g.l(right);
     for (let i = 0; i < n; i++) { const t = g.r(0.04, 1) ** 0.8, y = hz + 1.5 + t * (HH - hz); inside(g, mid(t) + g.r(-0.75, 0.75) * half(t), y, L.size(y)); }
     L.blocked = (x, y, hw) => { const t = L.depth(y); return Math.abs(x - mid(t)) < half(t) + hw * 0.85 + 1; };
   }
@@ -202,7 +209,7 @@
       block: [],     // boxes [x0, y0, x1, y1] nothing may float into
       /** o.x, o.y, o.s = ranges of the middle and the size; o.w, o.h = half sizes at size 1; o.rot = most it may be turned. */
       put(fn, n, o) {
-        for (let i = 0; i < n; i++) for (let tr = 0; tr < 40; tr++) {
+        for (let i = 0; i < n; i++) for (let tr = 0; tr < 90; tr++) {
           const s = g.r(o.s[0], o.s[1]), x = g.r(o.x[0], o.x[1]), y = g.r(o.y[0], o.y[1]), b = [x - o.w * s - 2, y - o.h * s - 2, x + o.w * s + 2, y + o.h * s + 2];
           const it = { fn, x, y, s, b, flip: g.chance(0.5), keep: o.keep, rot: o.rot ? g.r(-o.rot, o.rot) : 0 };
           if ([...items.map(p => p.b), ...this.block].some(p => p[0] < b[2] && b[0] < p[2] && p[1] < b[3] && b[1] < p[3])) continue;
@@ -224,7 +231,7 @@
     const places = g.spots(cx, cy, rx * 0.6, ry * 0.58, 5, 15), fruit = [-1, 1].map(k => [cx + k * rx * g.r(0.5, 0.85), cy + ry * g.r(0.72, 0.85)]);
     const bark = []; for (let i = g.ri(10, 13); i > 0; i--) bark.push([g.r(-0.55, 0.55) * tw, g.r(-th + 5, -8), g.r(4, 9), g.r(-0.8, 0.8), g.r(-0.5, 0.5)]);
     const small = apples ? g.spots(cx, cy, rx * 0.85, ry * 0.8, 7, 9) : [];
-    g.b([[-tw - 4, 1, 1], [-tw - 0.6, -6], [lean - tw * 0.8, -th, 1], [lean + tw * 0.8, -th, 1], [tw + 0.6, -6], [tw + 4, 1, 1]]);
+    stood(g, [[-tw - 4, 1, 1], [-tw - 0.6, -6], [lean - tw * 0.8, -th, 1], [lean + tw * 0.8, -th, 1], [tw + 0.6, -6], [tw + 4, 1, 1]]);
     g.slot(lean * 0.45, -th * 0.62, th * 0.26, tw * 0.6, UP);                               // lying along the trunk, under the bark lines
     if (!g.slot(hx, hy, 4.5, 4.5, null, { want: 'round', p: 1.7 })) { g.e(hx, hy, 1.9, 2.7, { n: 7, t: 1 }); g.l([[hx - 0.4, hy - 0.8], [hx + 0.3, hy + 0.9]], T); }   // the hollow
     for (const [x, y, len, d1, d2] of bark) g.l([[x, y], [x + d1, y - len / 2], [x + d2, y - len]], T);
@@ -269,7 +276,7 @@
   /** A rock; `deco` draws what grows at its foot, `after` what covers the foot of an object standing beside it. */
   function rock(g, deco = tuft, after = inGrass) {
     const w = g.r(7, 12), h = g.r(5, 8.5);
-    g.b([[-w, 0.8, 1], [-w * 0.9, -h * 0.6], [-w * 0.35, -h], [w * 0.4, -h * 0.9], [w * 0.95, -h * 0.45], [w, 0.8, 1]]);
+    g.b([[-w * 0.94, 0.4], [-w * 0.92, -h * 0.55], [-w * 0.35, -h], [w * 0.4, -h * 0.9], [w * 0.95, -h * 0.45], [w * 0.9, 0.5], [w * 0.3, 1.3], [-w * 0.4, 1.1]]);
     g.slot(w * 0.28, -h * 0.34, w * 0.5, h * 0.3, 0);
     g.l([[-w * 0.35, -h], [-w * 0.2, -h * 0.5], [-w * 0.42, -h * 0.15]], T); g.l([[w * 0.4, -h * 0.9], [w * 0.3, -h * 0.5]], T);
     if (deco) { deco(g, -w, 1.2, 0.8); deco(g, w * 0.9, 1.3, 0.9); }
@@ -278,7 +285,7 @@
   const moonRock = g => rock(g, null, inSand), seaRock = g => rock(g, (q, x, y, s) => sandMark(q, x, y + 1, s), inSand);
   function stump(g) {
     const w = g.r(6, 8.5), h = g.r(7, 10);
-    g.b([[-w - 3.4, 1, 1], [-w - 0.6, -2.6], [-w, -h, 1], [w, -h, 1], [w + 0.6, -2.6], [w + 3.4, 1, 1]]);
+    stood(g, [[-w - 3.4, 1, 1], [-w - 0.6, -2.6], [-w, -h, 1], [w, -h, 1], [w + 0.6, -2.6], [w + 3.4, 1, 1]]);
     for (const x of [-w * 0.5, w * 0.1, w * 0.6]) g.l([[x, -h * 0.25], [x + g.r(-0.5, 0.5), -h * 0.7]], T);
     g.e(0, -h, w, w * 0.36, { n: 10 }); g.e(0, -h, w * 0.6, w * 0.2, N); g.e(0, -h, w * 0.24, w * 0.08, { n: 6, t: 1, f: 'none' });
     tuft(g, -w - 2, 1.4, 0.9); tuft(g, w + 2, 1.4, 0.9);
@@ -343,17 +350,62 @@
     }
   }
 
+  /** Shapes standing on the ground: white inside, but with no line along the ground (first and last point). */
+  const stood = (g, pts) => { g.b(pts, { s: 'none' }); g.l(pts); };
+
+  /** Leaves hanging into the picture from the top corner x = 0 (the pen may be mirrored): `len` long, `deep` at the
+   *  corner. Objects hide among the leaves or hang from them like fruit. */
+  function canopy(g, len, deep, apples) {
+    const edge = x => 7 + (deep - 7) * Math.max(0, 1 - Math.max(0, x) / len) ** 0.8, blobs = [], marks = [], places = [], fruit = [];
+    for (let x = -6; x < len; x += g.r(9, 12)) { const e = edge(x) + g.r(-2.5, 2.5), r = g.r(7.5, 10); blobs.push([x, e - r * 0.8, r, r * 0.82]); blobs.push([x + 3, (e - r) * 0.4, r * 1.3, Math.max(6, e * 0.55)]); }
+    for (let i = 0; i < 900 && marks.length < 190; i++) { const x = g.r(-1, len + 3), y = g.r(1, deep); if (y < edge(x) - 1.5 && marks.every(m => Math.hypot(m[0] - x, m[1] - y) > 4.3)) marks.push([x, y, g.r(0.9, 1.35), g.r(-0.9, 0.9)]); }
+    for (let i = 0; i < 60 && places.length < 7; i++) { const x = g.r(9, len * 0.8), y = g.r(9, deep - 8); if (y < edge(x) - 7 && places.every(p => Math.hypot(p[0] - x, p[1] - y) > 12)) places.push([x, y]); }
+    for (const k of [0.3, 0.62]) fruit.push([len * (k + g.r(-0.08, 0.08)), g.r(-1.5, 0)]);
+    const small = apples ? marks.filter((m, i) => i % 13 === 5 && m[1] > 5) : [];
+    g.clump(blobs);
+    for (const p of places) g.slot(p[0], p[1], 8.5, 8.5, null, { p: 1.1, cap: 2 });
+    for (const m of marks) leafMark(g, ...m);
+    for (const m of small) { g.e(m[0], m[1], 2.4, 2.4, { n: 8, t: 1 }); g.l([[m[0], m[1] - 2.2], [m[0] + 0.5, m[1] - 3.6]], T); }
+    for (const [x, dy] of fruit) g.stand(x, edge(x) + dy, 15, 12, PI / 2, { up: true, after: asFruit });
+  }
+
+  /** A wall of rock at the side of the picture (x = 0 is the frame, the pen may be mirrored), `h` high, full of
+   *  cracks and holes. sea: with coral on its ledges. Objects are clean shapes in the rock, a hole or a coral. */
+  function crag(g, h, sea) {
+    const out = [[1.02, 8], [0.9, 17], [0.76, 21], [0.62, 31], [0.5, 27], [0.36, 36], [0.2, 33], [0.05, 43], [-0.05, 46]].map(([k, x]) => [x * (h > 90 ? 1 : 0.8) + g.r(-2, 2), -h * k + g.r(-1.5, 1.5)]);
+    const wide = y => { for (let i = 1; i < out.length; i++) if (y <= out[i][1]) { const a = out[i - 1], b = out[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return 46; };
+    const marks = [], holes = [], places = [], n = Math.round(h * 1.05), free = (x, y, r) => holes.every(q => Math.hypot(q[0] - x, q[1] - y) > q[2] + r);
+    for (let i = 0; i < 3; i++) { const y = -h * (0.18 + i * 0.27) + g.r(-3, 3); holes.push([wide(y) * g.r(0.4, 0.6), y, g.r(3.2, 4.4)]); }
+    for (let i = 0; i < 900 && marks.length < n; i++) { const y = g.r(-h * 0.97, -3), x = g.r(1, 45); if (x < wide(y) - 2.5 && free(x, y, 2) && marks.every(m => Math.hypot(m[0] - x, m[1] - y) > 4)) marks.push([x, y, g.r(0, 1), g.r(0.7, 1.4), g.r(-0.6, 0.6)]); }
+    for (let i = 0; i < 60 && places.length < 6; i++) { const y = -h * g.r(0.06, 0.88), w = wide(y), r = Math.min(9.5, w * 0.36), x = w * g.r(0.4, 0.56); if (free(x, y, r * 0.9) && places.every(p => Math.hypot(p[0] - x, p[1] - y) > 13)) places.push([x, y, r]); }
+    const arms = [0.62, 0.36].map(k => [wide(-h * k), -h * k, g.r(0.5, 0.8), g.r(9, 13)]);
+    if (sea) for (const [x, y, a, len] of arms) {
+      if (g.stand(x - 2, y, 20, 5.4, UP + a, { p: 1.6 })) continue;
+      const q = g.at(x - 2, y, 1, a);
+      q.tube([{ p: [[0, 1], [0.6, -len * 0.5], [0, -len]], w: 2.6 }, { p: [[0.4, -len * 0.45], [3, -len * 0.7], [4, -len]], w: 2.2 }, { p: [[0, -len * 0.3], [-3, -len * 0.5], [-4, -len * 0.8]], w: 2.2 }]);
+    }
+    g.b([[-8, 6, 1], [-8, -h * 1.03, 1], ...out, [47, 6, 1]]);
+    for (const [x, y, r] of holes) if (!g.slot(x, y, r + 2.2, r + 2.2, null, { want: 'round', p: 1.8, cap: 4 })) { g.e(x, y, r, r * 0.9, { n: 9 }); g.e(x + 0.4, y + 0.3, r * 0.62, r * 0.55, N); }
+    for (const [x, y, r] of places) g.slot(x, y, r, r, null, { p: 1.25, cap: 4 });
+    for (const [x, y, k, s, a] of marks) {
+      const q = g.at(x, y, s, a);
+      if (k < 0.45) q.l([[-2.4, 0.6], [-0.8, -0.6], [0.8, 0.5], [2.6, -0.5]], T);
+      else if (k < 0.7) q.l([[-0.4, -2.4], [0.5, -0.6], [-0.4, 0.8], [0.3, 2.4]], T);
+      else if (k < 0.88) q.e(0, 0, 1, 0.8, { n: 6, t: 1, f: 'none' }); else q.d(0, 0, 0.3);
+    }
+  }
+
   /** A huge tree in the foreground: only its trunk fits in the picture. Objects hide in the bark as clean
    *  shapes (the bark lines stop at them), a round one may be a knot. */
   function bigTrunk(g) {
     const w = g.r(15, 19), lean = g.r(-9, 9), bark = [], knots = [];
-    for (let i = 0; i < 95; i++) bark.push([g.r(-0.86, 0.86), g.r(-176, -5), g.r(4, 10), g.r(-1, 1), g.r(-0.7, 0.7)]);
+    for (let i = 0; i < 210; i++) bark.push([g.r(-0.88, 0.88), g.r(-206, -5), g.r(5, 13), g.r(-1, 1), g.r(-0.7, 0.7)]);
     for (let i = 0; i < 2; i++) knots.push([g.r(-0.4, 0.4) * w, -g.r(28, 60) - i * 62, g.r(3.6, 4.6)]);
     const mid = y => lean * (-y / 190);
-    g.b([[-w - 13, 2, 1], [-w - 3, -9], [-w + mid(-45), -45], [-w + lean, -192, 1], [w + lean, -192, 1], [w + mid(-45), -45], [w + 3, -9], [w + 13, 2, 1]]);
+    g.b([[-w - 13, 2, 1], [-w - 3, -9], [-w + mid(-45), -45], [-w + lean, -216, 1], [w + lean, -216, 1], [w + mid(-45), -45], [w + 3, -9], [w + 13, 2, 1]]);
     for (const [x, y, len, d1, d2] of bark) { const px = x * w + mid(y); g.l([[px, y], [px + d1, y - len / 2], [px + d2, y - len]], T); }
     for (const [x, y, r] of knots) if (!g.slot(x + mid(y), y, r + 2.2, r + 2.2, null, { want: 'round', p: 1.8, cap: 3 })) { g.e(x + mid(y), y, r, r * 1.3, { n: 9 }); g.e(x + mid(y), y, r * 0.5, r * 0.7, N); }
-    for (let i = 0; i < 6; i++) { const y = -18 - i * 27 + g.r(-5, 5); g.slot(g.r(-0.3, 0.3) * w + mid(y), y, w * 0.56, w * 0.56, null, { p: 1.3, cap: 3 }); }
+    for (let i = 0; i < 6; i++) { const y = -18 - i * 27 + g.r(-5, 5), x = g.r(-0.3, 0.3) * w + mid(y); if (knots.every(k => Math.hypot(k[0] + mid(k[1]) - x, k[1] - y) > k[2] + w * 0.56)) g.slot(x, y, w * 0.56, w * 0.56, null, { p: 1.1, cap: 2 }); }
     g.l([[-w - 8, 1], [-w - 1, -5], [-w + 3, -16]], T); g.l([[w + 8, 1], [w + 1, -5], [w - 3, -16]], T);
     for (const x of [-w - 9, -w * 0.3, w * 0.5, w + 9]) tuft(g, x, 2.2, 1.2);
   }
@@ -364,7 +416,7 @@
     for (let i = 1; i <= n; i++) {
       const [x, y] = stem(i / (n + 0.4)), side = i % 2 ? 1 : -1, L = g.r(12, 16) * (1 - i / n * 0.3), wd = L * 0.24, a = UP + side * g.r(0.8, 1.15) + bend / h * (i / n);
       const q = g.at(x, y, 1, a);
-      if (i === free && q.stand(0, 0, 16, 7.5, 0, { p: 1.7 })) continue;
+      if (i === free && q.stand(0, 0, 16, 7.5, 0, { p: 1.7, after: onStem })) continue;
       q.b([[0, 0, 1], [L * 0.3, -wd], [L * 0.7, -wd * 0.8], [L, 0, 1], [L * 0.7, wd * 0.8], [L * 0.3, wd]]);
       q.l([[0.6, 0], [L * 0.92, 0]], T);
       for (const k of [0.3, 0.5, 0.7]) { q.l([[L * k, 0], [L * (k + 0.12), -wd * 0.62]], T); q.l([[L * k, 0], [L * (k + 0.12), wd * 0.62]], T); }
@@ -613,6 +665,42 @@
     tuft(g, -7, 1.4, 0.9); tuft(g, 12, 1.4, 0.9);
   }
 
+  /** A tuft of ripe corn; two of the ears may be long objects. */
+  function wheat(g) {
+    const n = g.ri(11, 14), free = [g.ri(1, 4), g.ri(6, n - 2)];
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 2.7 + g.r(-0.4, 0.4), h = g.r(13, 18), a = g.r(-0.16, 0.16), q = g.at(x, 0.6, 1, a);
+      if (free.includes(i) && g.stand(x, 0.6, 21, 4.6, UP + a, { p: 1.5, after: inGrass })) continue;
+      q.l([[0, 0], [0.3, -h * 0.5], [0, -h]]);
+      q.b([[0, -h + 0.6, 1], [-1.5, -h - 1.6], [-1.3, -h - 4.6], [0, -h - 7, 1], [1.3, -h - 4.6], [1.5, -h - 1.6]]);
+      if (q.sc > 0.75) for (const y of [1.6, 3.2, 4.8]) q.l([[-1.3, -h - y - 0.7], [0, -h - y + 0.5], [1.3, -h - y - 0.7]], T);
+    }
+    for (let x = -n * 1.35; x < n * 1.35; x += 4) tuft(g, x, 1.4, 0.9);
+  }
+  function pumpkin(g, x, y, r) {
+    g.e(x - r * 0.6, y - r * 0.8, r * 0.55, r * 0.76, { n: 9 }); g.e(x + r * 0.6, y - r * 0.8, r * 0.55, r * 0.76, { n: 9 }); g.e(x, y - r * 0.8, r * 0.55, r * 0.84, { n: 9 });
+    g.b([[x - 0.7, y - r * 1.55, 1], [x - 0.2, y - r * 1.95, 1], [x + 1.1, y - r * 2, 1], [x + 0.7, y - r * 1.55, 1]], T);
+  }
+  /** A crate of pumpkins: a board of the crate may be a long object, a pumpkin any object. */
+  function crate(g) {
+    const w = 15, free = g.ri(0, 2);
+    [-9.5, 0, 9.5].forEach((x, i) => { if (i !== free || !g.stand(x, -9.4, 13, 10, UP, { up: true, p: 1.7 })) pumpkin(g, x, -10, 5.4); });
+    box(g, -w, -12, w, 0.6);
+    for (const y of [-10, -6, -2]) { box(g, -w, y - 1.8, w, y + 1.8); g.stand(-w + 2.6, y, 2 * w - 5.2, 3.5, 0, { p: 1.6, cap: 1, after: grain }); }
+    for (const k of [-1, 1]) { box(g, k * w - 1.6, -13, k * w + 1.6, 0.8); g.d(k * w, -10, 0.3); g.d(k * w, -2, 0.3); }
+    pumpkin(g, 22, 0.8, 5);
+    tuft(g, -w - 2, 1.4, 0.9); tuft(g, 5, 1.6, 0.8); tuft(g, 18, 1.6, 0.8);
+  }
+  /** A hot-air balloon; an object may be the picture on it. */
+  function airBalloon(g) {
+    g.l([[-7, 7], [-3, 17]], T); g.l([[7, 7], [3, 17]], T); g.l([[0, 9], [0, 17]], T);
+    g.b([[-3.4, 9.4, 1], [-11, 1], [-13, -7], [-8, -16], [0, -19], [8, -16], [13, -7], [11, 1], [3.4, 9.4, 1]]);
+    g.slot(0, -5.6, 7.4, 7.4, null, { p: 1.4 });
+    for (const y of [-12.6, 1.6]) { const w = y < 0 ? 10.4 : 10.6; g.l([[-w, y], [0, y + 1.8], [w, y]], T); }
+    for (let x = -7.5; x <= 8; x += 5) { g.l([[x, 2.8], [x * 0.55, 8.8]], T); g.l([[x, -11.6], [x * 0.4, -17.6]], T); }
+    box(g, -3.6, 17, 3.6, 22); g.l([[-3.6, 18.8], [3.6, 18.8]], T); g.l([[-3.6, 20.4], [3.6, 20.4]], T);
+  }
+
   /* ================= sea ================= */
   function fish(g) {
     const L = g.r(8, 11), h = g.r(4, 6.4), kind = g.ri(0, 2);
@@ -696,7 +784,7 @@
     grow(0, 0.6, g.r(-0.15, 0.15), g.r(8, 11), 3, 2);
     g.tube(list);
     g.stand(side * 1.5, -1, 19, 5, a, { after: inSand });
-    g.l([[-5, 1], [-2, 0.2], [2, 0.6], [5, 0.2]], T);
+    mound(g, 0, 1, 1);
   }
   /** Seaweed; one of its fronds may be a long object. */
   function seaweed(g) {
@@ -708,6 +796,7 @@
       list.push({ p, w: 2 });
     }
     g.tube(list);
+    mound(g, 0, 1, 0.8 + n * 0.25);
   }
   function chest(g) {
     box(g, -11, -8, 11, 0.6);
@@ -738,13 +827,13 @@
       g.e(x, -0.8, 3.4, 3.4, { n: 9 }); g.e(x, -0.8, 2.1, 2.1, { n: 7, t: 1 });
     });
   }
-  /** A fish whose body may be a hidden object (then only its tail and fins are a fish's). */
+  /** A fish whose body may be a long hidden object: then its tail and fins grow where the object ends. */
   function oddFish(g) {
-    const L = 9.5, h = 5;
-    g.b([[-L + 1.6, 0, 1], [-L - 5, -h * 0.9, 1], [-L - 3.2, 0], [-L - 5, h * 0.9, 1]]);
-    g.b([[-L * 0.3, -h * 0.7, 1], [0, -h - 3.2], [L * 0.45, -h * 0.6, 1]]);
-    g.b([[-1, h * 0.7, 1], [-2.6, h + 2.6, 1], [2.4, h * 0.7, 1]]);
-    if (g.slot(0, 0, L, h * 0.92, 0, { free: true, p: 1.5 })) return;
+    const tail = x => g.b([[x + 1.8, 0, 1], [x - 4.6, -4.6, 1], [x - 2.8, 0], [x - 4.6, 4.6, 1]]);
+    const fins = h => { g.b([[-3, -h + 0.5, 1], [-1, -h - 3], [4, -h + 0.6, 1]]); g.b([[-1.4, h - 0.5, 1], [-2.8, h + 2.4, 1], [2, h - 0.6, 1]]); };
+    const L = 9.5, h = 5, f = g.slot(0, 0, L, h * 0.92, 0, { free: true, want: 'fishy', p: 1.6 });
+    if (f) { tail(-Math.max(f.w2, f.h2) / g.sc); return; }
+    tail(-L); fins(h * 0.86);
     g.b([[L, 0.4], [L * 0.6, -h * 0.8], [0, -h], [-L * 0.6, -h * 0.62], [-L + 1, 0], [-L * 0.6, h * 0.62], [0, h], [L * 0.6, h * 0.8]]);
     g.e(L * 0.6, -h * 0.25, 1.3, 1.3, { n: 7, t: 1 }); g.d(L * 0.64, -h * 0.25, 0.55);
     g.l([[L * 0.32, -h * 0.6], [L * 0.2, 0], [L * 0.32, h * 0.6]], T); g.l([[-L * 0.4, -h * 0.5], [-L * 0.5, 0], [-L * 0.4, h * 0.5]], T);
@@ -764,6 +853,21 @@
       if (i === big && g.slot(x, y, 5, 5, null, { free: true, want: 'round', p: 1.6 })) continue;
       g.e(x, y, r, r, { n: 8 }); g.l([[x - r * 0.5, y - r * 0.1], [x - r * 0.2, y - r * 0.5]], T);
     }
+  }
+
+  /** A sunken ship: its planks and the broken yard may be long objects, a porthole a round one. */
+  function wreck(g) {
+    const pick = g.ri(0, 2);
+    g.tube([{ p: [[-3, -10], [-5, -24], [-8, -39]], w: 2.4 }]);
+    g.b([[-13, -30.4, 1], [2, -27, 1], [3, -18, 1], [0, -20, 1], [-3, -15.6, 1], [-6, -19, 1], [-10, -16, 1], [-11, -23, 1]]);
+    if (!g.stand(-14, -31, 20, 5, 0.22, { p: 1.7, after: grain })) g.tube([{ p: [[-15, -32.4], [4, -28]], w: 1.8 }]);
+    g.slot(-4.6, -23.4, 4.2, 4.2);
+    g.b([[-30, -17, 1], [-25, -4], [-19, 1, 1], [21, 1, 1], [27, -8], [31, -21, 1], [20, -14.6], [0, -11.4], [-18, -13]]);
+    g.l([[-28, -11.6], [-8, -8.4], [12, -8.6], [28.6, -13]], T); g.l([[-24.4, -4], [-6, -3], [14, -3.2], [25, -5]], T);
+    for (const x of [-12, 6, 19]) g.l([[x, -8.2], [x + 0.6, -3.4]], T);
+    for (const x of [-18, 0]) g.stand(x, -5.8, 12.4, 4.4, 0.02, { p: 1.6, after: grain });
+    [-21, -3, 15].forEach((x, i) => { if (i === pick && g.slot(x, -5.8, 4.4, 4.4, null, { free: true, want: 'round', p: 1.8 })) return; g.e(x, -5.8, 2.5, 2.5, { n: 9 }); g.e(x, -5.8, 1.5, 1.5, { n: 7, t: 1 }); });
+    for (const x of [-18, -4, 10, 21]) mound(g, x, 1.4, 1.5);
   }
 
   /* ================= space ================= */
@@ -843,6 +947,39 @@
     for (const [dy, len] of [[-3, 17], [0, 22], [3, 16]]) g.l([[-4, dy], [-len * 0.5, dy * 1.5 - 1], [-len, dy * 2 + 1]], T);
     if (!g.slot(0, 0, 7.4, 7.4, null, { free: true, p: 1.3 })) g.e(0, 0, 4, 4, { n: 9 });
   }
+  /** A huge planet looking into the picture from the top corner at (0, 0) (the pen may be mirrored). */
+  function giant(g) {
+    const R = 47, marks = [], holes = [];
+    for (const [a, q] of [[0.35, 0.78], [0.8, 0.42], [1.2, 0.76]]) holes.push([Math.cos(a) * R * q, Math.sin(a) * R * q, g.r(3.6, 5)]);
+    for (let i = 0; i < 500 && marks.length < 75; i++) { const a = g.r(0, PI / 2), q = R * Math.sqrt(g.r(0, 0.92)), x = Math.cos(a) * q, y = Math.sin(a) * q; if (marks.every(m => Math.hypot(m[0] - x, m[1] - y) > 4) && holes.every(m => Math.hypot(m[0] - x, m[1] - y) > m[2] + 2)) marks.push([x, y, g.r(0, 1), g.r(0.8, 2)]); }
+    g.e(0, 0, R, R, { n: 22 });
+    for (const [x, y, r] of holes) if (!g.slot(x, y, r + 2, r + 2, null, { want: 'round', p: 1.8, cap: 3 })) { g.e(x, y, r, r * 0.8, { n: 10 }); g.l([[x - r * 0.6, y - r * 0.1], [x, y + r * 0.35], [x + r * 0.6, y - r * 0.1]], T); }
+    for (const [a, q] of [[0.77, 0.76], [0.22, 0.44], [1.32, 0.44]]) g.slot(Math.cos(a) * R * q, Math.sin(a) * R * q, 8, 8, null, { p: 1.25, cap: 3 });
+    for (const [x, y, k, r] of marks) if (k < 0.5) g.e(x, y, r, r * 0.75, { n: 7, t: 1, f: 'none' }); else if (k < 0.8) g.l([[x - 2.4, y], [x - 0.6, y + 0.8], [x + 2.4, y - 0.2]], T); else g.d(x, y, 0.3);
+  }
+  /** A swarm of rocks; two of them may be any object. */
+  function asteroids(g) {
+    const at = [[0, 0, 4.4], [-12, -4, 3.6], [11, 5, 3.8], [-9, 7, 2.8], [13, -6, 2.6], [22, 0, 3], [-22, 2, 3.2], [2, -9, 1.8], [-16, -10, 1.4]], free = [g.ri(0, 1), 2];
+    at.forEach(([x, y, r], i) => {
+      const p = []; for (let j = 0; j < 7; j++) { const a = j / 7 * TAU; p.push([x + Math.cos(a) * r * g.r(0.85, 1.2), y + Math.sin(a) * r * g.r(0.75, 1.05), j % 2]); }
+      if (free.includes(i) && g.slot(x, y, 6.4, 6.4, null, { free: true, p: 1.4 })) return;
+      g.b(p); g.l([[x - r * 0.5, y - r * 0.3], [x, y + r * 0.1], [x + r * 0.2, y + r * 0.6]], T); if (r > 2.5) g.e(x + r * 0.35, y - r * 0.3, r * 0.2, r * 0.17, { n: 5, t: 1 });
+    });
+  }
+  /** A space station: a panel may be a flat long object, a window a round one, the aerial a long one. */
+  function station(g) {
+    const pick = g.ri(0, 1);
+    for (const k of [-1, 1]) for (const y of [-7, 7]) {
+      g.l([[k * 11, y * 0.3], [k * 15, y]]);
+      if (k * y < 0 && g.stand(k * 14, y, 17, 6.8, k < 0 ? PI : 0, { p: 1.6 })) continue;
+      box(g, k * 14, y - 3.2, k * 30, y + 3.2); for (const x of [18, 22, 26]) g.l([[k * x, y - 3.2], [k * x, y + 3.2]], T); g.l([[k * 14, y], [k * 30, y]], T);
+    }
+    if (!g.stand(0, -8, 14, 4.4, UP, { p: 1.6 })) { g.l([[0, -8], [0, -14]]); g.arc(0, -16, 3.4, 2.2, 0.1, PI - 0.1); }
+    g.b([[-12, -4.4], [-10, -5, 1], [10, -5, 1], [12, -4.4], [12, 4.4], [10, 5, 1], [-10, 5, 1], [-12, 4.4]]); box(g, -4.6, -8, 4.6, 8);
+    for (const y of [-6, 6]) g.l([[-4.6, y], [4.6, y]], T);
+    if (!g.slot(0, 0, 4.4, 4.4, null, { free: true, want: 'round', p: 1.8 })) { g.e(0, 0, 3.2, 3.2, { n: 9 }); g.e(0, 0, 2, 2, { n: 7, t: 1 }); }
+    for (const x of [-8.4, 8.4]) g.e(x, 0, 1.8, 1.8, { n: 7 });
+  }
   function moonBase(g) {
     g.b([[-14, 0.6, 1], [-13, -8], [-7, -13.4], [0, -15], [7, -13.4], [13, -8], [14, 0.6, 1]]);
     g.l([[-7, 0.4], [-6, -8], [0, -15]], T); g.l([[7, 0.4], [6, -8], [0, -15]], T); g.l([[-13, -7.6], [0, -9], [13, -7.6]], T);
@@ -873,9 +1010,15 @@
   const star4 = (g, x, y, s) => { const p = []; for (let i = 0; i < 8; i++) { const a = i * PI / 4, r = (i % 2 ? 0.7 : 2.4) * s; p.push([x + Math.cos(a) * r, y + Math.sin(a) * r, 1]); } g.b(p, { t: 1, j: 0.05, own: false }); };
 
   /* ================= the scenes ================= */
+  /** A plant at the bottom edge, unless it would cover an animal or a fence. */
+  function front(g, L, x) {
+    const tall = g.chance(0.6), s = g.r(0.95, 1.25);
+    for (const fn of tall ? [leafy, blades] : [blades]) { const h = fn === leafy ? 52 : 24; if (L.clear(x - 13, HH - h, x + 13, HH)) { fn(g.thing().at(x, HH + 3, s, 0, g.chance(0.5))); return; } }
+  }
+
   H.SCENES.forest = g => {
-    const hz = g.r(56, 68);
-    sky(g, hz);
+    const hz = g.r(56, 68), side = g.chance(0.5);       // side = the big tree stands on the right
+    sky(g, hz, !side);
     hills(g, hz, 'trees');
     const L = land(g, hz);
     L.ground();
@@ -883,15 +1026,16 @@
     if (kind === 'path') way(g, L, 15, pebble, 46);
     else if (kind === 'stream') way(g, L, 11, (q, x, y, s) => ripple(q, x, y, s * 0.7), 30);
     else pond(g, L);
-    const animals = shuffle(g, [rabbit, fox, hedgehog, squirrel, owlOnStump, snail]), side = g.chance(0.5);
-    L.put(animals[0], 1, { t: [0.45, 0.8], w: 12, h: 26, k: 1.25, keep: true, x: [0.15, 0.85] });
-    L.put(animals[1], 1, { t: [0.3, 0.7], w: 12, h: 26, k: 1.25, keep: true, x: [0.1, 0.9] });
-    L.put(animals[2], 1, { t: [0.6, 0.92], w: 12, h: 26, k: 1.25, keep: true, x: [0.1, 0.9] });
+    const animals = shuffle(g, [rabbit, fox, hedgehog, squirrel, owlOnStump, snail]), open = side ? [0.09, 0.68] : [0.32, 0.91];       // open = not behind the big tree
+    L.put(animals[0], 1, { t: [0.45, 0.8], w: 12, h: 26, k: 1.25, keep: true, x: open });
+    L.put(animals[1], 1, { t: [0.3, 0.7], w: 12, h: 26, k: 1.25, keep: true, x: open });
+    L.put(animals[2], 1, { t: [0.6, 0.92], w: 12, h: 26, k: 1.25, keep: true, x: open });
     L.put(oak, 1, { t: [0.82, 0.98], w: 9, h: 100, cw: 38, ch: 38, k: 1.35, x: side ? [0.02, 0.14] : [0.86, 0.98] });
-    L.put(g.chance(0.5) ? oak : spruce, 1, { t: [0.5, 0.75], w: 9, h: 100, cw: 38, ch: 36, k: 1.35, x: side ? [0.72, 0.95] : [0.05, 0.28] });
-    L.put(animals[3], 1, { t: [0.25, 0.9], w: 12, h: 26, k: 1.2, keep: true });
+    const round = g.chance(0.5);
+    L.put(round ? oak : spruce, 1, { t: [0.5, 0.75], w: 9, h: 100, cw: round ? 38 : 25, ch: round ? 36 : 6, k: 1.35, x: side ? [0.72, 0.95] : [0.05, 0.28] });
+    L.put(animals[3], 1, { t: [0.25, 0.9], w: 12, h: 26, k: 1.2, keep: true, x: open });
     L.put(oak, g.ri(2, 3), { t: [0.08, 0.5], w: 9, h: 100, cw: 38, ch: 38, k: 1.35 });
-    L.put(spruce, g.ri(4, 6), { t: [0.02, 0.45], w: 12, h: 88, cw: 22, ch: 12, k: 1.3 });
+    L.put(spruce, g.ri(4, 6), { t: [0.02, 0.45], w: 12, h: 88, cw: 24, ch: 6, k: 1.3 });
     L.put(bush, g.ri(4, 6), { t: [0.15, 0.95], w: 20, h: 18 });
     L.put(log, 1, { t: [0.4, 0.9], w: 16, h: 12 });
     L.put(stump, 1, { t: [0.3, 0.9], w: 12, h: 12 });
@@ -901,23 +1045,27 @@
     L.put(toadstools, g.ri(5, 7), { t: [0.2, 0.97], w: 9, h: 10, k: 1.2 });
     L.put(flower, g.ri(10, 14), { t: [0.15, 0.98], w: 5, h: 16, k: 1.2 });
     L.draw();
-    for (let i = g.ri(2, 4); i > 0; i--) butterfly(g.thing().at(g.r(20, W - 20), g.r(hz + 8, HH - 40), g.r(0.9, 1.3)));
+    const flown = [];
+    for (let i = 0, n = g.ri(2, 4); i < 40 && n > 0; i++) { const x = g.r(20, W - 20), y = g.r(hz + 8, HH - 40), s = g.r(0.9, 1.3); if (L.clear(x - 7, y - 7, x + 7, y + 7) && flown.every(p => Math.hypot(p[0] - x, p[1] - y) > 26)) { flown.push([x, y]); n--; butterfly(g.thing().at(x, y, s)); } }
+    for (let x = g.r(30, 50); x < W - 30; x += g.r(30, 46)) front(g, L, x + (side ? -22 : 22));
     bigTrunk(g.thing().at(side ? W - g.r(14, 22) : g.r(14, 22), HH + 6, 1));
-    for (let x = g.r(30, 50); x < W - 30; x += g.r(38, 60)) (g.chance(0.6) ? leafy : blades)(g.thing().at(x + (side ? -22 : 22), HH + 3, g.r(0.95, 1.25), 0, g.chance(0.5)));
+    canopy(g.thing().at(side ? W : 0, 0, 1, 0, side), g.r(100, 125), g.r(33, 40));
   };
 
   H.SCENES.farm = g => {
-    const hz = g.r(52, 62);
-    sky(g, hz);
+    const hz = g.r(52, 62), side = g.chance(0.5);       // side = the barn stands on the left
+    sky(g, hz, side);
+    airBalloon(g.thing().at(W * g.r(0.44, 0.56), g.r(23, 28), g.r(0.8, 0.95)));
     hills(g, hz, 'fields');
     const L = land(g, hz);
     L.ground();
     if (g.chance(0.6)) way(g, L, 13, pebble, 40); else pond(g, L, duck);
-    const side = g.chance(0.5), animals = shuffle(g, [cow, pig, sheep, hen]);
+    const animals = shuffle(g, [cow, pig, sheep, hen]);
     L.put(barn, 1, { t: [0.1, 0.2], w: 26, h: 48, k: 2.3, x: side ? [0.16, 0.34] : [0.66, 0.84], flip: false });
     L.put(g.chance(0.5) ? house : windmill, 1, { t: [0.06, 0.16], w: 24, h: 44, k: 2.3, x: side ? [0.62, 0.88] : [0.12, 0.38], flip: false });
     // fences first, and nothing may stand in front of them: their boards stay in sight
     L.put(fence, 1, { t: [0.7, 0.93], w: 38, h: 15, k: 1.15, keep: true });
+    L.put(crate, 1, { t: [0.6, 0.92], w: 22, h: 22, k: 1.15, keep: true, x: [0.18, 0.82] });
     L.put(pickets, 1, { t: [0.3, 0.6], w: 34, h: 16, k: 1.2, keep: true });
     L.put(fence, 1, { t: [0.25, 0.5], w: 38, h: 15, k: 1.15, keep: true });
     L.put(animals[0], 1, { t: [0.5, 0.85], w: 16, h: 30, k: 1.3, keep: true, x: [0.12, 0.88] });
@@ -933,27 +1081,31 @@
     L.put(g2 => leafy(g2), g.ri(3, 4), { t: [0.3, 0.95], w: 12, h: 50, k: 0.9 });
     L.put(rock, g.ri(1, 2), { t: [0.2, 0.95], w: 12, h: 9 });
     L.put(toadstools, g.ri(1, 2), { t: [0.3, 0.97], w: 9, h: 10, k: 1.2 });
+    L.put(wheat, g.ri(4, 5), { t: [0.2, 0.85], w: 19, h: 24, k: 1.15 });
     L.put(sunflower, 2, { t: [0.72, 0.98], w: 9, h: 48, k: 1.1, x: side ? [0.02, 0.3] : [0.7, 0.98] });
-    L.put(cabbages, 2, { t: [0.5, 0.95], w: 26, h: 9, k: 1.2 });
-    L.put(bush, g.ri(2, 4), { t: [0.2, 0.9], w: 20, h: 18 });
+    L.put(cabbages, 3, { t: [0.4, 0.95], w: 26, h: 9, k: 1.2 });
+    L.put(bush, g.ri(4, 6), { t: [0.08, 0.9], w: 20, h: 18 });
     L.put(flower, g.ri(8, 12), { t: [0.25, 0.98], w: 5, h: 16, k: 1.2 });
     L.draw();
-    for (let x = g.r(4, 30); x < W; x += g.r(40, 64)) (g.chance(0.6) ? leafy : blades)(g.thing().at(x, HH + 3, g.r(0.95, 1.25), 0, g.chance(0.5)));
+    for (let x = g.r(4, 30); x < W; x += g.r(30, 46)) front(g, L, x);
+    canopy(g.thing().at(side ? 0 : W, 0, 1, 0, !side), g.r(52, 64), g.r(22, 27), true);
   };
 
   H.SCENES.sea = g => {
     g.thing(); box(g, -6, -6, W + 6, HH + 6, { j: 0 });
     const drift = (q, f) => { for (const [dx, dy, r] of [[0.9, -0.9, 1.4], [1.2, -1.5, 0.9], [-1, -1.1, 1.1]]) q.e(f.x + dx * f.r, f.y + dy * f.r, r, r, { n: 6, t: 1, own: false }); };
-    for (let i = 0; i < 16; i++) g.slot(g.r(14, W - 14), g.r(14, HH * 0.6), 7, 7, null, { p: 0.1, cap: 99, after: drift });
+    for (let i = 0; i < 16; i++) g.slot(g.r(14, W - 14), g.r(14, HH * 0.6), 7, 7, null, { last: true, cap: 99, after: drift });     // adrift: only when nothing else is left
     for (let x = g.r(10, 40); x < W; x += g.r(26, 44)) { const dx = g.r(-14, -6), len = g.r(22, 48); g.l([[x, -2], [x + dx, len]], T); }
-    const lines = [g.r(0.1, 0.45) * W, g.r(0.55, 0.9) * W].map(x => [x, g.r(22, 50)]);
-    for (const p of g.spots(W / 2, HH * 0.4, W / 2, HH * 0.4, 110, 7)) { const r = g.r(0.5, 1.3); if (g.chance(0.55)) g.e(p[0], p[1], r, r, { n: 6, t: 1, own: false }); else ripple(g, p[0], p[1], g.r(0.5, 0.9)); }
+    const side = g.chance(0.5), wall = side ? [W - 30, W] : [0, 30], tall = g.r(118, 150);       // side = the rock wall stands on the right
+    const lines = (side ? [g.r(0.08, 0.3), g.r(0.45, 0.68)] : [g.r(0.32, 0.55), g.r(0.7, 0.92)]).map(x => [x * W, g.r(22, 50)]);
+    for (const p of g.spots(W / 2, HH * 0.4, W / 2, HH * 0.4, 150, 6)) { const r = g.r(0.5, 1.3); if (g.chance(0.55)) g.e(p[0], p[1], r, r, { n: 6, t: 1, own: false }); else ripple(g, p[0], p[1], g.r(0.5, 0.9)); }
     const bed = HH * g.r(0.7, 0.76);
     hills(g, bed, 'rocks');
     const L = land(g, bed, 0.62);
     L.ground(sandMark, 200, buried);
+    L.put(wreck, 1, { t: [0.12, 0.4], w: 29, h: 40, k: 1.25, x: side ? [0.22, 0.55] : [0.45, 0.78] });
     L.put(g.pick([chest, amphora]), 1, { t: [0.3, 0.8], w: 18, h: 18, k: 1.2 });
-    L.put(crab, 1, { t: [0.4, 0.9], w: 12, h: 18, k: 1.2, keep: true });
+    L.put(crab, 1, { t: [0.4, 0.9], w: 12, h: 18, k: 1.2, keep: true, x: side ? [0.1, 0.65] : [0.35, 0.9] });
     L.put(coral, g.ri(3, 5), { t: [0.05, 0.8], w: 12, h: 26, k: 1.3 });
     L.put(seaweed, g.ri(3, 4), { t: [0.02, 0.9], w: 9, h: 40, k: 1.2 });
     L.put(g2 => leafy(g2, inSand), g.ri(3, 5), { t: [0.05, 0.9], w: 12, h: 50, k: 0.85 });
@@ -964,25 +1116,31 @@
     g.thing();
     for (const [x, len] of lines) fishingLine(g, x, len);
     const F = afloat(g), top = [10, bed - 26];
-    F.block = lines.map(([x, len]) => [x - 9, 0, x + 9, len + 20]);
+    F.block = [...lines.map(([x, len]) => [x - 9, 0, x + 9, len + 20]), [wall[0], HH - tall, wall[1], HH],
+      ...L.items.filter(p => p.box[1] < bed - 6).map(p => [p.box[0] + 3, p.box[1], p.box[2] - 3, p.box[3]])];      // no fish on top of the seaweed or the mast
     F.put(submarine, 1, { x: [34, W - 34], y: [16, 50], s: [1.25, 1.5], w: 23, h: 20 });
     F.put(g.pick([turtle, octopus]), 1, { x: [24, W - 24], y: top, s: [1.3, 1.7], w: 16, h: 14, keep: true });
+    F.put(shoal, 2, { x: [30, W - 30], y: top, s: [0.9, 1.1], w: 21, h: 10 });
     F.put(oddFish, 3, { x: [18, W - 18], y: top, s: [1.2, 1.6], w: 15, h: 9, rot: 0.2 });
-    F.put(jelly, 3, { x: [14, W - 14], y: top, s: [1.1, 1.4], w: 8, h: 16 });
-    F.put(shoal, 2, { x: [36, W - 22], y: top, s: [0.95, 1.2], w: 24, h: 10 });
+    F.put(jelly, 4, { x: [14, W - 14], y: top, s: [1.1, 1.4], w: 8, h: 16 });
     F.put(bubbles, g.ri(4, 6), { x: [10, W - 10], y: [24, bed - 30], s: [1, 1.4], w: 6, h: 18 });
-    F.put(fish, g.ri(10, 14), { x: [10, W - 10], y: [8, bed - 6], s: [0.55, 1.3], w: 15, h: 9, keep: true, rot: 0.2 });
+    F.put(fish, g.ri(16, 22), { x: [10, W - 10], y: [8, bed - 6], s: [0.45, 1], w: 13, h: 8, keep: true, rot: 0.2 });
     F.draw();
-    for (let x = g.r(10, 60); x < W; x += g.r(70, 110)) seaweed(g.thing().at(x, HH + 2, 1.3));
+    for (let x = g.r(10, 40); x < W; x += g.r(34, 60)) if (L.clear(x - 9, HH - 48, x + 9, HH)) seaweed(g.thing().at(x, HH + 2, 1.3));
+    crag(g.thing().at(side ? W : 0, HH + 4, 1, 0, side), tall, true);
   };
 
   H.SCENES.space = g => {
     g.thing(); box(g, -6, -6, W + 6, HH + 6, { j: 0 });
     const sparkle = (q, f) => { for (const [dx, dy] of [[1.1, -0.8], [-1.2, 0.5]]) star4(q, f.x + dx * f.r, f.y + dy * f.r, 0.7); };
     const hz = HH * g.r(0.66, 0.72);
-    for (let i = 0; i < 16; i++) g.slot(g.r(14, W - 14), g.r(14, hz - 14), 7, 7, null, { p: 0.1, cap: 99, after: sparkle });
+    for (let i = 0; i < 16; i++) g.slot(g.r(14, W - 14), g.r(14, hz - 14), 7, 7, null, { last: true, cap: 99, after: sparkle });     // adrift: only when nothing else is left
     for (const p of g.spots(W / 2, hz / 2, W / 2, hz / 2, 130, 5.5)) { const k = g.r(0, 1); if (k < 0.35) star4(g, p[0], p[1], g.r(0.6, 1.1)); else g.d(p[0], p[1], k < 0.7 ? 0.25 : 0.4); }
-    const F = afloat(g), up = [12, hz - 22];
+    const F = afloat(g), up = [12, hz - 22], side = g.chance(0.5);       // side = the huge planet stands on the right
+    giant(g.thing().at(side ? W + 3 : -3, -3, 1, 0, side));
+    F.block = [side ? [W - 42, 0, W, 42] : [0, 0, 42, 42]];
+    F.put(station, 1, { x: [32, W - 32], y: [22, hz - 60], s: [0.85, 1], w: 30, h: 17, rot: 0.25 });
+    F.put(asteroids, 2, { x: [26, W - 26], y: up, s: [0.9, 1.15], w: 25, h: 11, rot: 0.3 });
     F.put(stripedPlanet, 1, { x: [20, W - 20], y: [18, hz - 34], s: [1.1, 1.5], w: 13, h: 13 });
     F.put(saturn, g.ri(1, 2), { x: [22, W - 22], y: up, s: [1, 1.4], w: 16, h: 9 });
     F.put(ufo, 1, { x: [20, W - 20], y: [14, hz - 44], s: [1.2, 1.5], w: 13, h: 26 });
@@ -994,14 +1152,16 @@
     hills(g, hz, 'rocks');
     const L = land(g, hz, 0.55);
     L.ground((q, x, y, s) => (q.chance(0.6) ? craterMark(q, x, y, s) : pebble(q, x, y, s * 1.3)), 150, buried);
+    const wall = g.chance(0.5), clear = wall ? [0.08, 0.72] : [0.28, 0.92];       // wall = the rocks in front stand on the right
     L.put(rocket, 1, { t: [0.2, 0.5], w: 12, h: 48, k: 1.6, x: [0.1, 0.9] });
-    L.put(astronaut, g.ri(1, 2), { t: [0.4, 0.9], w: 14, h: 40, k: 1.35, keep: true });
-    L.put(alien, g.ri(1, 2), { t: [0.4, 0.95], w: 9, h: 21, k: 1.3, keep: true });
-    L.put(rover, 1, { t: [0.45, 0.9], w: 14, h: 24, k: 1.4 });
+    L.put(astronaut, g.ri(1, 2), { t: [0.4, 0.9], w: 14, h: 40, k: 1.35, keep: true, x: clear });
+    L.put(alien, g.ri(1, 2), { t: [0.4, 0.95], w: 9, h: 21, k: 1.3, keep: true, x: clear });
+    L.put(rover, 1, { t: [0.45, 0.9], w: 14, h: 24, k: 1.4, x: clear });
     L.put(moonBase, 1, { t: [0.05, 0.3], w: 15, h: 20, k: 1.3 });
     L.put(moonFlag, 1, { t: [0.3, 0.9], w: 8, h: 23, k: 1.1 });
     L.put(crater, g.ri(4, 5), { t: [0.15, 0.95], w: 14, h: 6 });
-    L.put(moonRock, g.ri(5, 7), { t: [0.15, 0.97], w: 14, h: 9, k: 1.2 });
+    L.put(moonRock, g.ri(6, 9), { t: [0.1, 0.97], w: 14, h: 9, k: 1.2 });
     L.draw();
+    crag(g.thing().at(wall ? W + 6 : -6, HH + 4, 1, 0, wall), g.r(48, 62), false);
   };
 })();

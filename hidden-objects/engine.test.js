@@ -1,4 +1,4 @@
-// Run with: node engine.test.js
+// Run with: node engine.test.js — or for some scenes only (they can run side by side): node engine.test.js forest farm
 const H = require('./engine.js');
 require('./objects.js');
 require('./scenes.js');
@@ -6,8 +6,10 @@ const T = require('./strings.js');
 let fails = 0;
 const ok = (name, cond, extra) => { if (!cond) { fails++; console.log('FAIL', name, extra === undefined ? '' : extra); } };
 
+const ONLY = process.argv.slice(2);
 const SCENES = Object.keys(H.SCENES), LEVELS = Object.keys(H.LEVELS), LANGS = ['pl', 'en', 'uk', 'vi', 'fr', 'it', 'es'];
 ok('four scenes', SCENES.join() === 'forest,farm,sea,space');
+ok('only known scenes asked for', ONLY.every(s => SCENES.includes(s)), ONLY.join());
 
 /* ---------- the things to find ---------- */
 const ids = H.OBJECTS.map(o => o.id);
@@ -19,17 +21,19 @@ for (const o of H.OBJECTS) {
   ok(`${o.id}: icon is an SVG`, /^<svg[^>]*>.*<path .*<\/svg>$/.test(H.icon(o.id)));
   ok(`${o.id}: the icon is the same every time`, H.icon(o.id) === H.icon(o.id));
 }
-for (const tag of ['round', 'dome', 'cone']) ok(`at least 4 objects are "${tag}"`, H.OBJECTS.filter(o => o.tags.includes(tag)).length >= 4);
+for (const tag of ['round', 'dome', 'cone', 'fishy']) ok(`at least 4 objects are "${tag}"`, H.OBJECTS.filter(o => o.tags.includes(tag)).length >= 4);
 for (const s of SCENES) ok(`${s}: enough objects may hide there`, H.OBJECTS.filter(o => !o.not.includes(s)).length >= 55);
 
 /* ---------- the pictures ---------- */
 const N = 40;
-for (const scene of SCENES) for (const level of LEVELS) {
+for (const scene of ONLY.length ? ONLY : SCENES) for (const level of LEVELS) {
   const { n, len, gap } = H.LEVELS[level];
-  let full = 0, parts = 0, total = 0;
+  let full = 0, parts = 0, total = 0, loose = 0, least = 1;
   for (let i = 0; i < N; i++) {
     const name = `${scene} ${level} #${i}`, pic = H.make(`T${i}`, scene, level), f = pic.found;
     total += f.length; parts += f.filter(p => p.part).length; if (f.length === n) full++;
+    loose += f.filter(p => pic.slots[p.k].last).length; least = Math.min(least, ...f.map(p => p.seen));
+    ok(`${name}: at least ${H.SEEN * 100} % of every object is in sight`, f.every(p => p.seen >= H.SEEN), f.filter(p => p.seen < H.SEEN).map(p => `${p.id} ${p.seen.toFixed(2)}`).join());
     ok(`${name}: all ${n} objects hidden`, f.length === n, f.length);
     ok(`${name}: all different`, new Set(f.map(p => p.id)).size === f.length);
     ok(`${name}: none that is at home in this scene`, f.every(p => !H.OBJECTS.find(o => o.id === p.id).not.includes(scene)));
@@ -52,7 +56,8 @@ for (const scene of SCENES) for (const level of LEVELS) {
     }
   }
   ok(`${scene} ${level}: at least 40 % of the objects are built into the scene`, parts >= 0.4 * total, (parts / total).toFixed(2));
-  console.log(`ok   ${scene} ${level}: ${N} pictures, ${full} with all ${n} objects, ${(100 * parts / total).toFixed(0)} % built in`);
+  ok(`${scene} ${level}: at most 2 % of the objects are adrift in the water or the sky`, loose <= 0.02 * total, loose);
+  console.log(`ok   ${scene} ${level}: ${N} pictures, ${full} with all ${n} objects, ${(100 * parts / total).toFixed(0)} % built in, ${loose} adrift, least seen ${(100 * least).toFixed(0)} %`);
 }
 
 /* ---------- texts ---------- */

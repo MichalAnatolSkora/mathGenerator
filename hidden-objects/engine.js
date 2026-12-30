@@ -18,8 +18,9 @@
  * now each chosen place draws its object at once, with the same pen, and the thing leaves out the part
  * the object stands in for — so the object is built into the picture, not laid on top of it.
  *
- *   HID.make(seed, scene, level) → { W, H, found: [{ id, x, y, r, part, fill }], svg(mm, solved), slots }
- *                                  (part = it stands in for a part of the scene; fill = how much of its place it fills)
+ *   HID.make(seed, scene, level) → { W, H, found: [{ id, x, y, r, part, fill, seen }], svg(mm, solved), slots }
+ *                                  (part = it stands in for a part of the scene; fill = how much of its place it
+ *                                  fills; seen = how much of it stays in sight)
  *   HID.icon(id, mm)             → the object alone, as an SVG string (for the list under the picture)
  *   HID.LEVELS                   → { easy, medium, hard }: how many objects, how long they are and how far apart (mm)
  */
@@ -29,7 +30,7 @@ const HID = (() => {
   const TAU = Math.PI * 2, f2 = v => +v.toFixed(2);
   const W = 160, H = 200;                               // the picture, mm
   const LEVELS = { easy: { n: 8, len: [12, 19], gap: 26 }, medium: { n: 12, len: [9.5, 15], gap: 20 }, hard: { n: 16, len: [8, 12.5], gap: 16 } };
-  const PI = Math.PI;
+  const PI = Math.PI, SEEN = 0.72;                      // the least part of an object that must stay in sight
 
   /* ---------- the pen ---------- */
   /** Points {x, y, k} → the SVG path through them and the same line as a polygon. A run between two
@@ -102,7 +103,7 @@ const HID = (() => {
 
   /** A sheet to draw on. `probe` sheets only collect the outlines (no paths, no hand wobble).
    *  `plan` (second pass): slot number → the object that goes there. */
-  const canvas = (probe, plan, seed) => ({ items: [], cells: probe ? null : new Int16Array(W * H), slots: [], id: 0, tag: -1, keep: new Set(), probe: !!probe, plan: plan || null, seed: seed || '', shapes: [], box: [Infinity, Infinity, -Infinity, -Infinity] });
+  const canvas = (probe, plan, seed) => ({ items: [], cells: probe ? null : new Int16Array(W * H), top: plan ? new Int16Array(W * H) : null, area: [], slots: [], id: 0, tag: -1, keep: new Set(), probe: !!probe, plan: plan || null, seed: seed || '', shapes: [], box: [Infinity, Infinity, -Infinity, -Infinity] });
   const I = [1, 0, 0, 1, 0, 0];
   /** Random numbers of a pen: `rnd` decides what is drawn (sizes, counts — a new stream for every thing,
    *  so a thing never changes its neighbours), `jr` only wobbles the lines. */
@@ -135,6 +136,8 @@ const HID = (() => {
       return out;
     }
     const own = i => { cv.cells[i] = cv.id; };
+    // second pass: which object is seen at each spot (tag + 1), wiped by whatever is drawn over it
+    const over = i => { cv.top[i] = 0; }, mine = i => { if (cv.top[i] !== cv.tag + 1) { cv.top[i] = cv.tag + 1; cv.area[cv.tag] = (cv.area[cv.tag] || 0) + 1; } };
     function path(pts, closed, o = {}) {
       const { d, poly } = trace(prep(pts, closed, o.j === undefined ? 0.22 : o.j), closed);
       const fill = o.f === undefined ? (closed ? '#fff' : 'none') : o.f === 'k' ? INK : o.f;
@@ -142,6 +145,7 @@ const HID = (() => {
       if (cv.probe) { cv.shapes.push({ poly, solid }); return poly; }
       cv.items.push({ d, f: fill, s: o.s, w: o.w || (o.t ? THIN : OUT), tag: cv.tag });
       if (solid && o.own !== false && cv.tag < 0) scan(poly, own);
+      if (solid && cv.top) scan(poly, cv.tag < 0 ? over : mine);
       return poly;
     }
 
@@ -182,6 +186,7 @@ const HID = (() => {
           if (cv.probe) { cv.shapes.push({ poly: t.poly, solid: true, rad: t.w / 2 }); continue; }
           cv.items.push({ d: t.d, f: 'none', w: t.w + 2 * OUT, tag: cv.tag });
           if (cv.tag < 0) scanLine(t.poly, t.w / 2 + OUT / 2, own);
+          if (cv.top) scanLine(t.poly, t.w / 2 + OUT / 2, cv.tag < 0 ? over : mine);
         }
         if (!cv.probe) for (const t of done) cv.items.push({ d: t.d, f: 'none', w: t.w, s: '#fff', tag: cv.tag });
       },
@@ -196,6 +201,7 @@ const HID = (() => {
           if (cv.probe) { cv.shapes.push({ poly: t.poly, solid: true }); continue; }
           cv.items.push({ d: t.d, f: '#fff', w: 2 * OUT, tag: cv.tag });
           scan(t.poly, own);
+          if (cv.top) scan(t.poly, over);
         }
         if (!cv.probe) for (const t of done) cv.items.push({ d: t.d, f: '#fff', s: 'none', w: OUT, tag: cv.tag });
       },
@@ -203,8 +209,9 @@ const HID = (() => {
        *  long side runs at angle rot; rot = null: a round place, the object may be turned any way.
        *  The whole object must lie on the thing and nothing nearer may cover it.
        *  o.p = how gladly the place is used (1 = as any other); o.want = only objects with this shape tag
-       *  ('round', 'dome', 'cone'); o.fill = the least part of the box the object must fill (a stand-in place
-       *  always asks for 0.3); o.cap = how many objects one thing may carry (2); o.after(q, f, slot) =
+       *  ('round', 'dome', 'cone', 'fishy'); o.fill = the least part of the box the object must fill (a stand-in place
+       *  always asks for 0.3); o.cap = how many objects one thing may carry (2); o.last = used only when no other
+       *  object fits anywhere else; o.after(q, f, slot) =
        *  what is drawn right after the object with its own pen q.
        *  First pass: only notes the place and returns null. Second pass: if an object was planned here, it
        *  is drawn NOW (so what the thing draws next lies over it) and its placement is returned — the thing
@@ -214,7 +221,7 @@ const HID = (() => {
         let ang = null;
         if (rot !== null) { const dx = Math.cos(rot), dy = Math.sin(rot); ang = Math.atan2(m[1] * dx + m[3] * dy, m[0] * dx + m[2] * dy); }
         const k = cv.slots.length;
-        const s = { x: X(x, y), y: Y(x, y), hw: hw * sc, hh: hh * sc, ang, host: cv.id, sc, p: o.p || 1, free: !!o.free, foot: !!o.foot, up: !!o.up, cap: o.cap || 2, want: o.want || '', fill: o.fill || 0 };
+        const s = { x: X(x, y), y: Y(x, y), hw: hw * sc, hh: hh * sc, ang, host: cv.id, sc, p: o.p || 1, free: !!o.free, foot: !!o.foot, up: !!o.up, cap: o.cap || 2, want: o.want || '', fill: o.fill || 0, last: !!o.last };
         cv.slots.push(s);
         const hit = cv.plan && cv.plan.get(k);
         if (!hit) return null;
@@ -292,19 +299,20 @@ const HID = (() => {
   }
 
   /** Picks n objects and their places among the slots of the scene drawn on `cv` (first pass).
+   *  `ban` = 'slot number|object' pairs that turned out badly (too much of the object was covered).
    *  Returns { plan: slot number → { ob, f, tag }, found: [{ id, x, y, r }] }. */
-  function hide(cv, rnd, scene, level) {
+  function hide(cv, rnd, scene, level, ban) {
     const { n, len, gap } = LEVELS[level], taken = new Uint8Array(W * H), found = [], plan = new Map(), perHost = new Map();
     const pool = K.shuffle(rnd, OBJECTS.filter(o => !o.not.includes(scene)));
     const slots = K.shuffle(rnd, cv.slots.map((s, k) => ({ ...s, k }))).map(s => ({ ...s, turn: rnd() * TAU, luck: rnd() }));
     // if the picture is too full for all n at the usual distance, the last ones may come closer
     const done = new Set();
-    for (const minGap of [gap, gap * 0.7, gap * 0.45]) for (const ob of pool) {
+    for (const [minGap, last] of [[gap], [gap * 0.7], [gap * 0.45], [gap, true], [gap * 0.45, true]]) for (const ob of pool) {
       if (found.length === n) break;
       if (done.has(ob)) continue;
       let best = null;
       for (const s of slots) {
-        if (s.used || (perHost.get(s.host) || 0) >= s.cap || (s.want && !ob.tags.includes(s.want))) continue;
+        if (s.used || (s.last && !last) || (perHost.get(s.host) || 0) >= s.cap || (s.want && !ob.tags.includes(s.want)) || ban.has(`${s.k}|${ob.id}`)) continue;
         const f = fit(ob, s, len);
         if (!f || f.x - f.r < 2 || f.y - f.r < 2 || f.x + f.r > W - 2 || f.y + f.r > H - 2) continue;
         // far from the objects already hidden; places where the object is a part of the scene come first,
@@ -326,7 +334,7 @@ const HID = (() => {
       done.add(ob); best.s.used = true; perHost.set(best.s.host, (perHost.get(best.s.host) || 0) + 1);
       for (const i of best.cells) taken[i] = 1;
       plan.set(best.s.k, { ob, f: best.f, tag: found.length });
-      found.push({ id: ob.id, x: best.f.x, y: best.f.y, r: best.f.r, part: best.s.free, fill: best.f.fill });
+      found.push({ id: ob.id, k: best.s.k, x: best.f.x, y: best.f.y, r: best.f.r, part: best.s.free, fill: best.f.fill });
     }
     return { plan, found };
   }
@@ -357,8 +365,19 @@ const HID = (() => {
   function make(seed, scene, level) {
     const run = plan => { const cv = canvas(false, plan, `${seed}|${scene}`); SCENES[scene](pen(cv, dice(cv, 0), I)); return cv; };
     const first = run(null);
-    const { plan, found } = hide(first, K.rng(`${seed}|${scene}|hide|${level}`), scene, level);
-    const cv = run(plan);
+    // an object may stand in the grass or behind a leaf, but at least SEEN of it must stay in sight: when
+    // less is seen, that object is not put there and the places are picked again
+    const ban = new Set();
+    let cv, found, best = null;
+    for (let tr = 0; tr < 12; tr++) {
+      const h = hide(first, K.rng(`${seed}|${scene}|hide|${level}`), scene, level, ban), c = run(h.plan), left = h.found.map(() => 0);
+      for (const t of c.top) if (t) left[t - 1]++;
+      h.found.forEach((f, i) => { f.seen = c.area[i] ? left[i] / c.area[i] : 1; });
+      const bad = h.found.filter(f => f.seen < SEEN), full = h.found.length === LEVELS[level].n;
+      if (!best || (full && !best.full) || (full === best.full && bad.length < best.bad)) { best = { full, bad: bad.length }; cv = c; found = h.found; }
+      if (!bad.length) break;
+      for (const f of bad) ban.add(`${f.k}|${f.id}`);
+    }
     let uid = 0;
     return {
       W, H, found, slots: cv.slots, firstSlots: first.slots, cells: first.cells, items: cv.items,
@@ -381,6 +400,6 @@ const HID = (() => {
     return svgOpen(box, box, mm, ' class="hid-icon"') + paths(cv.items, false) + '</g></svg>';
   }
 
-  return { W, H, LEVELS, OBJECTS, SCENES, INK, make, icon, measure, fit, footprint };
+  return { W, H, SEEN, LEVELS, OBJECTS, SCENES, INK, make, icon, measure, fit, footprint };
 })();
 if (typeof module !== 'undefined') module.exports = HID;
