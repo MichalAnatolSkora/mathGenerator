@@ -37,7 +37,7 @@ different language than the game texts (`?msg=`).
 | [`math-crossword/index.html`](math-crossword/index.html) | **Math Crossword** printable worksheet generator (+ answer key) |
 | [`picture-sudoku/worksheet.html`](picture-sudoku/worksheet.html) | **Picture Sudoku** printable worksheets: 4×4 and 6×6 sudoku with shapes, fruit, animals, colours or numbers (+ answer key) |
 | [`mazes/worksheet.html`](mazes/worksheet.html) | **Mazes** printable worksheets: help the mouse to the cheese, from small to big mazes (+ answer key) |
-| [`hidden-objects/worksheet.html`](hidden-objects/worksheet.html) | **Hidden Objects** printable worksheets: a drawn scene (forest, farm, sea, space) with 8–16 objects built into it, a new picture for every code (+ answer key) |
+| [`hidden-objects/worksheet.html`](hidden-objects/worksheet.html) | **Hidden Objects** printable worksheets: a drawn scene (forest, farm, sea, space, playroom, kitchen; each in several looks) with 8–16 objects built into it, a new picture for every code (+ answer key) |
 | [`connect-dots/worksheet.html`](connect-dots/worksheet.html) | **Connect the Dots** printable worksheets: join the numbered dots and a picture appears (+ answer key) |
 | [`nonograms/worksheet.html`](nonograms/worksheet.html) | **Picture Logic Puzzles** (mini nonograms) printable worksheets, 5×5 to 10×10 (+ answer key) |
 | [`mirror-drawing/worksheet.html`](mirror-drawing/worksheet.html) | **Mirror Drawing** printable worksheets: colour the other half of a symmetric picture (+ answer key) |

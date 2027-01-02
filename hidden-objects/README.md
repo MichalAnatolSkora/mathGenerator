@@ -10,10 +10,24 @@ every line is drawn by code. Seven languages (pl/en/uk/vi/fr/it/es). Built on th
 |---|---|
 | [`worksheet.html`](worksheet.html) | Printable A4 worksheet + answer page |
 | [`engine.js`](engine.js) | The pen (hand-drawn lines), the grid that knows what is seen where, hiding the objects, SVG |
-| [`objects.js`](objects.js) | The 67 things to find, each drawn with the pen |
-| [`scenes.js`](scenes.js) | The four pictures (forest, farm, under the sea, space) and everything in them |
+| [`objects.js`](objects.js) | The 67 things to find and the 19 decoys, each drawn with the pen |
+| [`scenes.js`](scenes.js) | The outdoor pictures (forest, farm, under the sea, space) and everything in them |
+| [`indoor.js`](indoor.js) | The indoor pictures (playroom, kitchen, the cabin of a rocket) |
 | [`strings.js`](strings.js) | Texts in seven languages, the names of the objects |
 | [`engine.test.js`](engine.test.js) | `node engine.test.js` |
+
+## The pictures
+
+The code of the sheet picks the look of a scene, so two sheets with a forest need not be alike:
+
+| Scene | Looks |
+|---|---|
+| Forest | `day`, `night` (moon, bats, camp fire, fireflies), `winter` (bare trees, snowman, sledge, bird table), `tree` (close to one big tree: trunk, branches, nests) |
+| Farm | `yard`, `garden` (glass house and seven rows of vegetables); the yard comes up twice as often |
+| Under the sea | `wreck`, `reef` (corals, sponges, tall seaweed), `ruins` (a sunken temple) |
+| Space | `moon`, `belt` (rocks between two planets), `cabin` (inside a rocket) |
+| Playroom | `bed`, `desk` |
+| Kitchen | `table`, `floor` |
 
 ## How a picture is made
 
@@ -59,19 +73,29 @@ Places in open water or open sky (`last`) are used only when an object fits nowh
 The second pass draws the scene again, and now each chosen place draws its object at once, with the same
 pen — the thing leaves out the part the object stands in for (no board where the ruler is) and goes on
 drawing over it (leaf marks, grain, grass in front, pegs, window bars). So the object is built into the
-picture, not laid on top of it. The scene itself is the same on every level.
+picture, not laid on top of it. The scene itself is the same on every level (only the hard one adds decoys).
+
+**Levels** differ in how well things are hidden, not only in number and size. The first pass also notes where
+there are lines, so the engine knows how crowded the drawing is around every place (`busy`, 0–1):
+
+- *easy* prefers open places,
+- *medium* prefers crowded ones a little,
+- *hard* takes only crowded places (at least 0.24) as long as there are any, and adds up to 8 **decoys**:
+  things that belong to the scene and look a little like an object near them — a twig by the pencil, a slice
+  of wood by the button, a jar in the kitchen. At most three of a kind; they are not on the list.
 
 The second pass also measures how much of each object stays in sight. Grass and leaves may stand in front of
-it, but when less than 72 % (`HID.SEEN`) is seen, that object is not put there and the places are picked again.
+it, but when less than 72 % (`HID.SEEN`) is seen, that object is not put there and the places are picked again
+(a place that hides too much twice, or nearly half at once, is given up).
 
 To make the search harder the scenes are full of things that look alike: twigs, reeds, boards, pebbles,
 bubbles, mushrooms, leaves.
 
 ## Worksheet
 
-- **Picture:** random (the code picks it), forest, farm, under the sea, space.
+- **Picture:** random (the code picks it), forest, farm, under the sea, space, playroom, kitchen.
 - **Level:** easy — 8 objects 12–19 mm long; medium — 12 objects 9.5–15 mm; hard — 16 objects 8–12.5 mm,
-  closer to one another.
+  closer to one another, in crowded places, with decoys.
 - **List without pictures:** only the names, as a checklist (harder).
 - The picture is 160 × 200 mm; the list is in the order of the alphabet, so it gives no place away.
   The answer page shows the same picture with the objects yellow and ringed in red.
@@ -79,15 +103,16 @@ bubbles, mushrooms, leaves.
   no mushroom in the forest).
 
 Same code + same settings ⇒ the same sheet.
-URL: `?seed=&scene=mix|forest|farm|sea|space&level=easy|medium|hard&words=1|0&key=1|0`.
+URL: `?seed=&scene=mix|forest|farm|sea|space|room|kitchen&level=easy|medium|hard&words=1|0&key=1|0`.
 
 ## Tests
 
-`node engine.test.js` (or side by side, a scene each: `node engine.test.js forest`): 40 codes × 4 scenes × 3 levels — all objects of the level are hidden, all
+`node engine.test.js` (or side by side, a scene each: `node engine.test.js forest`): 36 codes × 6 scenes × 3 levels, every look in turn — all objects of the level are hidden, all
 different, of the right size, inside the frame and apart; a stand-in fills at least 30 % of its place;
 at least 72 % of every object is in sight; no more than 2 % are adrift;
 both passes offer the same places; the same code
-gives the same picture and another code another one; the scene does not change with the level; texts and
+gives the same picture and another code another one; the scene does not change with the level; the harder the
+level, the more crowded the hiding places; decoys only on the hard level; texts and
 all 67 names in seven languages. Printing to PDF was checked for every language × scene × level (and the
 list without pictures) with two codes: the sheet and the answer page are one A4 page each.
 
@@ -95,6 +120,8 @@ list without pictures) with two codes: the sheet and the answer page are one A4 
 
 - **An object:** `O('id', g => { … }, ['scenes to stay out of'], 'tags')` in `objects.js`, about 20 units
   long, and its name in every language in `strings.js` (same position in `IDS` and in each list).
+- **A decoy:** `Y('id', 'long' | 'round' | 'odd', [scenes or looks], g => { … })` at the end of `objects.js`.
+- **A look of a scene:** add its name to `g.look([...])` at the top of the scene and to `LOOKS` in the test.
 - **A thing of a scene:** a function that draws at size 1 with its foot at (0, 0). Offer places with
   `g.slot(…)` / `g.stand(…)` and write `if (!g.stand(…)) drawTheUsualPart();`. Work out all random numbers
   before such an `if`, so both passes draw the same scene (the test checks that).
